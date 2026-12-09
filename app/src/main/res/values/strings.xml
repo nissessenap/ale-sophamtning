@@ -25,10 +25,15 @@
     <string name="lang_sv" translatable="false">Svenska</string>
     <string name="lang_en" translatable="false">English</string>
     <string name="close">Stäng</string>
+    <string name="licenses_title">Licenser för öppen källkod</string>
+    <string name="licenses_app">Appen är öppen källkod under MIT-licensen. Den använder dessa bibliotek:</string>
+    <string name="licenses_deps" translatable="false">AndroidX Core – Apache License 2.0\nAndroidX Activity Compose – Apache License 2.0\nJetpack Compose / Material 3 – Apache License 2.0\nAndroidX WorkManager – Apache License 2.0\nKotlin stdlib / kotlinx.coroutines – Apache License 2.0</string>
+    <string name="licenses_link">Läs Apache License 2.0</string>
 
-    <!-- Notifications (wired in PickupWorker) -->
+    <!-- Notifications (PickupWorker.kt, Schedule.kt reminderText) -->
     <string name="notif_channel_name">Påminnelse om sophämtning</string>
     <string name="notif_tomorrow">Imorgon hämtas: %1$s</string>
+    <string name="notif_soon">Snart hämtas: %1$s</string>
     <string name="notif_moved_hint">Flyttad p.g.a. helgdag – låt kärlet stå kvar tills det tömts.</string>
     <string name="notif_unverified_holiday">Helgvecka – hämtdagen kan ändras. Kontrollera på ale.se.</string>
     <string name="notif_nothing_tomorrow">Inget hämtas imorgon</string>

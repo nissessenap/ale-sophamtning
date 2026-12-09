@@ -134,6 +134,10 @@ fun AboutDialog(onClose: () -> Unit) {
                 Text(stringResource(R.string.about_holidays), fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.about_privacy))
                 TextButton({ uri.openUri("https://github.com/NissesSenap/ale-sophamtning") }) { Text(stringResource(R.string.source_code)) }
+                Text(stringResource(R.string.licenses_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.licenses_app))
+                Text(stringResource(R.string.licenses_deps), style = MaterialTheme.typography.bodySmall)
+                TextButton({ uri.openUri("https://www.apache.org/licenses/LICENSE-2.0") }) { Text(stringResource(R.string.licenses_link)) }
                 Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
                 listOf("" to R.string.lang_system, "sv" to R.string.lang_sv, "en" to R.string.lang_en).forEach { (tag, label) ->
                     Row(

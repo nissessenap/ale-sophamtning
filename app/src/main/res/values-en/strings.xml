@@ -22,6 +22,9 @@
     <string name="language">Language</string>
     <string name="lang_system">System</string>
     <string name="close">Close</string>
+    <string name="licenses_title">Open source licences</string>
+    <string name="licenses_app">The app is open source under the MIT License. It uses these libraries:</string>
+    <string name="licenses_link">Read the Apache License 2.0</string>
 
     <string name="notif_channel_name">Bin pickup reminder</string>
     <string name="notif_tomorrow">Tomorrow\'s pickup: %1$s</string>
