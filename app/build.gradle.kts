@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersion = "0.1.0" // x-release-please-version
+val appVersion = "0.1.1" // x-release-please-version
 // Derived so a release can't forget to bump it: 1.2.3 -> 10203.
 val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
     require(minor < 100 && patch < 100) { "minor and patch must be < 100: $appVersion" }
