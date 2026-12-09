@@ -187,7 +187,7 @@ fun MainScreen(address: String, onChangeAddress: () -> Unit) {
     var error by remember { mutableStateOf(false) }
     var time by remember { mutableStateOf(notifyTime(ctx)) }
     LaunchedEffect(address) {
-        try { bins = Api.schedule(address) } catch (e: Exception) { error = true }
+        try { bins = Api.schedule(address, loadMoves(ctx)) } catch (e: Exception) { error = true }
     }
     Text(address, style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,6 +217,7 @@ fun MainScreen(address: String, onChangeAddress: () -> Unit) {
                 Column(Modifier.padding(16.dp)) {
                     Text(b.type, style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(if (b.moved) R.string.next_pickup_moved else R.string.next_pickup, b.next), fontWeight = FontWeight.SemiBold)
+                    if (b.unverifiedHoliday) Text(stringResource(R.string.notif_unverified_holiday), color = MaterialTheme.colorScheme.error)
                     Text(b.frequency, style = MaterialTheme.typography.bodyMedium)
                     Text(b.size, style = MaterialTheme.typography.bodySmall)
                 }
