@@ -89,17 +89,16 @@ BRANCH_RULESET="$(jq -n --argjson checks "$CHECKS_JSON" '{
 }')"
 upsert_ruleset "main" "$BRANCH_RULESET"
 
-say "Tag ruleset for v* (only admins and GitHub Actions may create/update/delete release tags)"
-# GitHub Actions bypasses so release-please.yml can tag the release it creates. See docs/RELEASING.md.
-TAG_RULESET="$(jq -n --argjson app "$GITHUB_ACTIONS_APP_ID" '{
+say "Tag ruleset for v* (create: anyone with write; update/delete: admins only)"
+# GitHub Actions can't be a ruleset bypass actor on a user-owned repo, so creation stays unrestricted
+# for release-please. See docs/RELEASING.md.
+TAG_RULESET="$(jq -n '{
   name: "release-tags",
   target: "tag",
   enforcement: "active",
   conditions: { ref_name: { include: ["refs/tags/v*"], exclude: [] } },
-  bypass_actors: [
-    { actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" },
-    { actor_id: $app, actor_type: "Integration", bypass_mode: "always" } ],
-  rules: [ { type: "creation" }, { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" } ]
+  bypass_actors: [ { actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" } ],
+  rules: [ { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" } ]
 }')"
 upsert_ruleset "release-tags" "$TAG_RULESET"
 

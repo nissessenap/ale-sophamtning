@@ -15,8 +15,9 @@ fires no `push` workflow). release.yml also runs on any `v*` tag push:
    (creating it if missing) and appends the signing-certificate fingerprint to its notes. It runs no repo
    code, so a malicious Gradle plugin or dependency in `build` never sees the key.
 
-There is no approval click. The `v*` tag ruleset lets admins and GitHub Actions create tags; trade-off: any
-workflow with `contents: write` can now tag a signed release, in exchange for no PAT for release-please.
+There is no approval click. The `v*` tag ruleset blocks updating and deleting tags (admins excepted) but not
+creating them: GitHub Actions can't be a bypass actor on a user-owned repo. Trade-off: any workflow with
+`contents: write` can create a release tag, in exchange for no PAT or GitHub App for release-please.
 
 The release PR is opened with `GITHUB_TOKEN`, so `pull_request` checks don't run on it;
 release-please.yml dispatches `test.yml` and `lint-workflows.yml` on its branch instead.
