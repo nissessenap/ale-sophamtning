@@ -2,7 +2,6 @@ package io.github.nissessenap.alesopor
 
 import org.json.JSONObject
 import java.time.DayOfWeek
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -143,15 +142,4 @@ fun reminderText(r: Reminder, str: (id: Int, arg: String) -> String): String {
     val soon = if (r.unverified.isEmpty()) null else
         str(R.string.notif_soon, join(r.unverified)) + " " + str(R.string.notif_unverified_holiday, "")
     return listOfNotNull(certain, soon).joinToString("\n")
-}
-
-/**
- * Next daily check: the evening (date) it is for and the delay until [time] that evening in Stockholm.
- * Fresh schedule: the next [time] strictly after [now]. After a run for [after]: the evening after it,
- * immediately if that is already past, so a late run never skips an evening.
- */
-fun nextRun(now: ZonedDateTime, time: LocalTime, after: LocalDate? = null): Pair<LocalDate, Duration> {
-    val local = now.withZoneSameInstant(STOCKHOLM)
-    val date = after?.plusDays(1) ?: if (local.toLocalTime() < time) local.toLocalDate() else local.toLocalDate().plusDays(1)
-    return date to Duration.between(now, ZonedDateTime.of(date, time, STOCKHOLM)).coerceAtLeast(Duration.ZERO)
 }

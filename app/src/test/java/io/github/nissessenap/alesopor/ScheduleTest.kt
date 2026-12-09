@@ -14,7 +14,6 @@ import java.time.DayOfWeek.MONDAY
 import java.time.DayOfWeek.THURSDAY
 import java.time.DayOfWeek.TUESDAY
 import java.time.DayOfWeek.WEDNESDAY
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -193,34 +192,5 @@ class ScheduleTest {
         assertEquals(Outcome.TooLate, reminderFor(bins, d("2026-12-09"), at("2026-12-10", 6)))
         // 05:30 UTC is 06:30 in Stockholm: the device zone doesn't matter.
         assertEquals(Outcome.TooLate, reminderFor(bins, d("2026-12-09"), at("2026-12-10", 5, 30, ZoneId.of("UTC"))))
-    }
-
-    @Test fun nextRunFresh() {
-        val at19 = LocalTime.of(19, 0)
-        assertEquals(d("2026-12-09") to Duration.ofHours(1), nextRun(at("2026-12-09", 18), at19))
-        assertEquals(d("2026-12-10") to Duration.ofHours(23), nextRun(at("2026-12-09", 20), at19))
-        assertEquals(d("2026-12-10") to Duration.ofHours(24), nextRun(at("2026-12-09", 19), at19))
-        // Phone set to New York: 12:00 there is 18:00 in Stockholm.
-        assertEquals(d("2026-12-09") to Duration.ofHours(1), nextRun(at("2026-12-09", 12, zone = ZoneId.of("America/New_York")), at19))
-    }
-
-    @Test fun nextRunAcrossDst() {
-        val at19 = LocalTime.of(19, 0)
-        // Spring forward: last Sunday of March (2026-03-29, 2027-03-28) has 23 hours.
-        assertEquals(d("2026-03-29") to Duration.ofHours(22), nextRun(at("2026-03-28", 20), at19))
-        assertEquals(d("2027-03-28") to Duration.ofHours(22), nextRun(at("2027-03-27", 20), at19))
-        assertEquals(d("2027-03-28") to Duration.ofHours(23), nextRun(at("2027-03-27", 19), at19, after = d("2027-03-27")))
-        // Fall back: last Sunday of October (2026-10-25, 2027-10-31) has 25 hours.
-        assertEquals(d("2026-10-25") to Duration.ofHours(24), nextRun(at("2026-10-24", 20), at19))
-        assertEquals(d("2026-10-25") to Duration.ofHours(25), nextRun(at("2026-10-24", 19), at19, after = d("2026-10-24")))
-        assertEquals(d("2027-10-31") to Duration.ofHours(25), nextRun(at("2027-10-30", 19), at19, after = d("2027-10-30")))
-    }
-
-    @Test fun nextRunAfterLateRun() {
-        val at19 = LocalTime.of(19, 0)
-        // Worker for the 9th ran after midnight: the next run is still the evening of the 10th.
-        assertEquals(d("2026-12-10") to Duration.ofHours(18), nextRun(at("2026-12-10", 1), at19, after = d("2026-12-09")))
-        // Ran so late the next evening already passed: run for the 10th right away instead of skipping it.
-        assertEquals(d("2026-12-10") to Duration.ZERO, nextRun(at("2026-12-10", 21), at19, after = d("2026-12-09")))
     }
 }
