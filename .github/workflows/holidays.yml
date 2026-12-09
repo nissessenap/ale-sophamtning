@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: write # push bot/holidays-update
       pull-requests: write # open the PR
-      actions: write # dispatch the required checks on the bot branch
+      actions: write
     env:
       TZ: Europe/Stockholm
       BRANCH: bot/holidays-update
@@ -73,6 +73,5 @@ jobs:
 
           Workflow run: $RUN_URL"
           fi
-          # GITHUB_TOKEN events don't start pull_request runs, but workflow_dispatch is allowed.
           gh workflow run test.yml --ref "$BRANCH"
           gh workflow run lint-workflows.yml --ref "$BRANCH"
