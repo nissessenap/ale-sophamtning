@@ -1,0 +1,10 @@
+<p>Påminner dig kvällen innan Ale kommun hämtar dina sopkärl.</p>
+<p><b>Inofficiell app, inte kopplad till Ale kommun.</b> Ändringar kring helgdagar läggs in för hand och kan saknas eller vara fel. Vi tar inget ansvar för missade hämtningar – kontrollera på ale.se för att vara 100 % säker.</p>
+<ul>
+<li>Sök din adress och se alla kärl med nästa hämtningsdatum.</li>
+<li>En notis kvällen före hämtning (standard 19:00, går att ändra).</li>
+<li>Helgdagar: hämtningar som Ale flyttar kring röda dagar påminns på det nya datumet. Veckor med röd dag men utan publicerad flytt varnar appen och påminner en dag tidigare.</li>
+<li>Svenska och engelska, ljust och mörkt tema.</li>
+<li>Ingen spårning, ingen analys, inga konton.</li>
+</ul>
+<p>Schemat hämtas från Ale kommuns öppna tömningskalender (edp.ale.se). Helgdagsändringar hämtas som signerad data från appens GitHub-repo.</p>

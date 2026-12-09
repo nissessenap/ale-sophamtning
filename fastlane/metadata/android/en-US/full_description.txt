@@ -1,0 +1,10 @@
+<p>Reminds you the evening before Ale kommun picks up your bins.</p>
+<p><b>Unofficial app, not affiliated with Ale kommun.</b> Holiday changes are entered by hand and may be missing or wrong. We take no responsibility for missed pickups – check ale.se to be 100% sure.</p>
+<ul>
+<li>Search your address and see every bin with its next pickup date.</li>
+<li>One notification the evening before a pickup (default 19:00, adjustable).</li>
+<li>Holiday moves: pickups that Ale moves around red days are reminded on the new date. In weeks with a red day but no published move, the app warns and reminds a day early.</li>
+<li>Swedish and English, light and dark theme.</li>
+<li>No tracking, no analytics, no accounts.</li>
+</ul>
+<p>The schedule comes from Ale kommun's public tömningskalender (edp.ale.se). Holiday changes come from signed data in the app's GitHub repository.</p>

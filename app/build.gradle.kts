@@ -30,6 +30,8 @@ android {
         }
     }
     buildFeatures { compose = true }
+    // F-Droid rejects the Google-encrypted dependency blob AGP embeds in the signing block.
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
     bundle { language { enableSplit = false } } // in-app language picker needs all locales in the APK
 }
 
