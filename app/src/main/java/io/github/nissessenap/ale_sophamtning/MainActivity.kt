@@ -188,7 +188,7 @@ fun SettingsScreen(address: String?, onOpen: (String) -> Unit, onTest: () -> Uni
             }
         }
     }
-    Button(onTest, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
+    if (address != null) Button(onTest, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
         Text(stringResource(R.string.test_notification))
     }
     Column {
@@ -312,7 +312,7 @@ private val LightColors = lightColorScheme(
     error = Color(0xFFBE4848), onError = Color.White,
     background = Color.White, onBackground = Ink, surface = Color.White, onSurface = Ink,
     surfaceVariant = Color(0xFFF2F2F2), onSurfaceVariant = Color(0xFF49506D),
-    surfaceContainer = Color(0xFFF7F7F7), surfaceContainerHigh = Color(0xFFF2F2F2), // dialogs; M3 default is lavender
+    surfaceContainer = Color(0xFFF7F7F7), surfaceContainerHigh = Color(0xFFF2F2F2),
     outline = Sage, outlineVariant = Color(0xFFCCCDCF),
 )
 private val DarkColors = darkColorScheme(

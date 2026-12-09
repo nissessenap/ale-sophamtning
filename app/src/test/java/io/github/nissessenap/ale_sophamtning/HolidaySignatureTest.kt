@@ -99,14 +99,11 @@ class HolidaySignatureTest {
         val data = File(dir, "holidays.json").readBytes()
         val sig = File(dir, "holidays.json.sig").readBytes()
         val h = acceptDownload(data, sig, key, bundled)
-        assertEquals(parseHolidays(File("src/main/assets/holidays.json").readText()).updated, h?.updated)
+        assertEquals(d("2026-12-02"), h?.updated)
         assertNull(acceptDownload(data + '\n'.code.toByte(), sig, key, bundled))
     }
 
-    /** The committed app key is either the placeholder (rejects all) or a valid P-256 key, never a broken paste. */
-    @Test fun committedPublicKeyIsPlaceholderOrValid() {
-        val text = File("src/main/assets/holidays.pub.pem").readText()
-        if ("BEGIN PUBLIC KEY" in text) assertNotNull(parsePublicKey(text))
-        else assertTrue(text.contains("PLACEHOLDER"))
+    @Test fun committedPublicKeyIsValid() {
+        assertNotNull(parsePublicKey(File("src/main/assets/holidays.pub.pem").readText()))
     }
 }

@@ -12,12 +12,12 @@ import java.time.LocalDate
 class HolidaysTest {
     private fun d(s: String) = LocalDate.parse(s)
 
+    /** Structure only: the holidays bot changes the contents. */
     @Test fun parsesBundledAsset() {
         val h = parseHolidays(File("src/main/assets/holidays.json").readText())
-        assertEquals(d("2026-12-02"), h.updated)
-        assertEquals(10, h.moves.size)
-        assertEquals(d("2026-12-20"), h.moves[d("2026-12-21")])
-        assertEquals(d("2026-12-30"), h.moves[d("2027-01-01")])
+        assertTrue(h.updated >= d("2026-12-02"))
+        assertTrue(h.moves.isNotEmpty())
+        assertEquals(h.moves, mergeHolidays(h)) // no move dropped as a >7 day typo
     }
 
     @Test fun rejectsGarbage() {
