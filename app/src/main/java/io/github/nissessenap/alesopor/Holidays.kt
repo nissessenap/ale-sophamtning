@@ -3,6 +3,8 @@ package io.github.nissessenap.alesopor
 import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import java.time.temporal.TemporalAdjusters.nextOrSame
 import java.time.temporal.TemporalAdjusters.previousOrSame
 
@@ -18,9 +20,14 @@ fun parseHolidays(json: String): Holidays {
     return Holidays(LocalDate.parse(o.getString("updated")), m.keys().asSequence().associate { LocalDate.parse(it) to LocalDate.parse(m.getString(it)) })
 }
 
-/** Union of all sources; on conflicting dates the most recently `updated` source wins. */
+/**
+ * Union of all sources; on conflicting dates the most recently `updated` source wins, and on equal `updated` the
+ * earlier argument wins (pass the bundled asset first). Moves of more than 7 days are typos and dropped.
+ */
 fun mergeHolidays(vararg sources: Holidays?): Map<LocalDate, LocalDate> =
-    sources.filterNotNull().sortedBy { it.updated }.fold(emptyMap()) { acc, h -> acc + h.moves }
+    sources.filterNotNull().reversed().sortedBy { it.updated }.fold(emptyMap()) { acc, h ->
+        acc + h.moves.filter { (from, to) -> abs(ChronoUnit.DAYS.between(from, to)) <= 7 }
+    }
 
 /** Anonymous Gregorian (Meeus/Jones/Butcher) computus. */
 fun easter(y: Int): LocalDate {

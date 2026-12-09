@@ -37,6 +37,25 @@ class HolidaysTest {
         assertEquals(bundled.moves, mergeHolidays(null, bundled))
     }
 
+    @Test fun mergeTiePrefersFirstSource() {
+        // Callers pass the bundled asset first: on equal `updated` it wins over the cache.
+        val bundled = Holidays(d("2026-12-02"), mapOf(d("2026-12-22") to d("2026-12-20")))
+        val cache = Holidays(d("2026-12-02"), mapOf(d("2026-12-22") to d("2026-12-21")))
+        assertEquals(d("2026-12-20"), mergeHolidays(bundled, cache)[d("2026-12-22")])
+    }
+
+    @Test fun mergeDropsImplausibleMoves() {
+        val h = Holidays(d("2026-12-02"), mapOf(
+            d("2026-12-21") to d("2026-12-14"), // 7 days: kept
+            d("2026-12-22") to d("2026-12-14"), // 8 days: typo
+            d("2026-12-23") to d("2027-12-21"), // wrong year
+        ))
+        assertEquals(mapOf(d("2026-12-21") to d("2026-12-14")), mergeHolidays(h))
+        // A bad entry in a newer source doesn't wipe a good older one.
+        val older = Holidays(d("2026-12-01"), mapOf(d("2026-12-22") to d("2026-12-20")))
+        assertEquals(d("2026-12-20"), mergeHolidays(older, h)[d("2026-12-22")])
+    }
+
     @Test fun easterSunday() {
         assertEquals(d("2026-04-05"), easter(2026))
         assertEquals(d("2027-03-28"), easter(2027))
