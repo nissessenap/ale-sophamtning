@@ -33,6 +33,7 @@
     <!-- Notifications (PickupWorker.kt, Schedule.kt reminderText) -->
     <string name="notif_channel_name">Påminnelse om sophämtning</string>
     <string name="notif_tomorrow">Imorgon hämtas: %1$s</string>
+    <string name="notif_today">Idag hämtas: %1$s</string>
     <string name="notif_soon">Snart hämtas: %1$s</string>
     <string name="notif_moved_hint">Flyttad p.g.a. helgdag – låt kärlet stå kvar tills det tömts.</string>
     <string name="notif_unverified_holiday">Helgvecka – hämtdagen kan ändras. Kontrollera på ale.se.</string>
