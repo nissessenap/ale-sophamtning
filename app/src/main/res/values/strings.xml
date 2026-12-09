@@ -7,25 +7,28 @@
     <string name="schedule_failed">Kunde inte hämta schemat</string>
     <string name="address_not_found">Adressen hittades inte</string>
     <string name="change_address">Byt adress</string>
-    <string name="test_notification">Testa notis nu</string>
+    <string name="test_notification">Skicka testnotis</string>
     <string name="notify_time">Notis kvällen före kl. %1$s</string>
     <string name="no_pickups">Inga hämtningar hittades för adressen.</string>
     <string name="next_pickup">Nästa hämtning: %1$s</string>
     <string name="next_pickup_moved">Nästa hämtning: %1$s (flyttad, helgdag)</string>
-    <string name="holiday_short">Ändrade dagar vid röda dagar läggs in för hand och kan vara fel. Kontrollera ale.se inför helger.</string>
+    <string name="next_date_soon">Nästa datum uppdateras snart</string>
+    <string name="holiday_disclaimer">Ändrade hämtdagar vid röda dagar läggs in för hand och kan saknas eller vara fel. Vi tar inget ansvar för missade hämtningar – kontrollera på ale.se för att vara helt säker.</string>
+    <string name="settings">Inställningar</string>
+    <string name="back">Tillbaka</string>
+    <string name="settings_address">Adress</string>
+    <string name="settings_reminder">Påminnelse</string>
+    <string name="about_holiday_check">Ändringarna kontrolleras varje natt av ett automatiskt jobb mot ale.se och granskas av en människa innan de läggs in.</string>
 
-    <string name="about">Om</string>
     <string name="about_title">Om appen</string>
     <string name="about_text">Detta är en inofficiell app med öppen källkod. Den är inte utvecklad av eller kopplad till Ale kommun. Hämtningsdagarna kommer från Ale kommuns öppna tömningskalender.</string>
     <string name="about_privacy">Ingen data samlas in. Appen kontaktar bara edp.ale.se och GitHub (för uppdateringar av helgdagar).</string>
-    <string name="about_holidays">Ändrade hämtdagar vid röda dagar läggs in för hand av oss som underhåller appen och kan saknas eller vara fel. Kontrollera alltid själv på ale.se inför helger.</string>
     <string name="source_code">Källkod på GitHub</string>
     <string name="language">Språk</string>
     <string name="lang_system">System</string>
     <string name="lang_sv" translatable="false">Svenska</string>
     <string name="lang_en" translatable="false">English</string>
-    <string name="close">Stäng</string>
-    <string name="licenses_title">Licenser för öppen källkod</string>
+    <string name="licenses_title">Öppen källkod-licenser</string>
     <string name="licenses_app">Appen är öppen källkod under MIT-licensen. Den använder dessa bibliotek:</string>
     <string name="licenses_deps" translatable="false">AndroidX Core – Apache License 2.0\nAndroidX Activity Compose – Apache License 2.0\nJetpack Compose / Material 3 – Apache License 2.0\nAndroidX WorkManager – Apache License 2.0\nKotlin stdlib / kotlinx.coroutines – Apache License 2.0</string>
     <string name="licenses_link">Läs Apache License 2.0</string>

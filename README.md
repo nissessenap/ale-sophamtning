@@ -3,15 +3,16 @@
 Android app that reminds you the evening before Ale kommun picks up your bins.
 
 > **Inofficiell app – ej kopplad till Ale kommun.** Unofficial app, not affiliated with Ale kommun.
-> Holiday changes are entered by hand and may be missing or wrong. Always check pickup days on ale.se.
+> Holiday changes are entered by hand and may be missing or wrong. We take no responsibility for missed pickups – check ale.se to be 100% sure.
 
 ## Features
 
-- Search your address; see every bin with its next pickup date.
-- One notification the evening before a pickup (default 19:00, adjustable). Tap it to open the app.
+- Search your address; see every bin with its next pickup date (a date that has already passed shows "Next date coming soon").
+- One notification the evening before a pickup (default 19:00, adjustable in *Inställningar/Settings*). Tap it to open the app.
+  The schedule is fetched once a day, a few hours before the reminder, and whenever the app opens.
 - Holiday moves: pickups that Ale moves around red days are shown and reminded on the new date.
   In weeks with a red day but no published move, the app warns and reminds a day early.
-- Swedish and English (follows the system, or pick in *Om/About*). Light and dark theme.
+- Swedish and English (follows the system, or pick in *Inställningar/Settings*). Light and dark theme.
 - No tracking, no analytics, no accounts, no backup. Only the `INTERNET`, `POST_NOTIFICATIONS` and
   `RECEIVE_BOOT_COMPLETED` (re-arm the reminder after a restart; no prompt) permissions.
   The app talks to edp.ale.se (the public tömningskalender, see [docs/API.md](docs/API.md)) and GitHub.
@@ -71,9 +72,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 With several devices attached, add `-s <serial>`. On the emulator: `emulator -avd ale_poc &` first.
-"Testa notis nu" runs the check immediately and always posts a notification.
+"Skicka testnotis" (in *Inställningar*) runs the check immediately and always posts a notification.
 
 ## License
 
 [MIT](LICENSE). Libraries used (AndroidX, Jetpack Compose, WorkManager, Kotlin) are Apache License 2.0;
-see *Om/About* in the app.
+see *Inställningar → Öppen källkod-licenser* in the app.

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,7 +32,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -95,8 +95,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App() {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope() // outlives the settings screen, so a test notification isn't cancelled by "back"
     var address by remember { mutableStateOf(prefs(ctx).getString("address", null)) }
-    var showAbout by rememberSaveable { mutableStateOf(false) } // saveable: survives recreate() on language change
+    // ponytail: no navigation library. Saveable: survives recreate() on language change.
+    var screen by rememberSaveable { mutableStateOf("main") } // main | settings | about | licenses
+    val back = { screen = if (screen == "settings") "main" else "settings" }
+    BackHandler(screen != "main", back)
     // Ask for POST_NOTIFICATIONS when it matters (address picked, test button), then run the action.
     var afterAsk by remember { mutableStateOf<(() -> Unit)?>(null) }
     val asker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { afterAsk?.invoke(); afterAsk = null }
@@ -106,68 +110,116 @@ fun App() {
             asker.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else action()
     }
+    val title = when (screen) {
+        "settings" -> R.string.settings
+        "about" -> R.string.about_title
+        "licenses" -> R.string.licenses_title
+        else -> R.string.app_name
+    }
     Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-            TextButton({ showAbout = true }) { Text(stringResource(R.string.about)) }
+            Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            // ponytail: text buttons, not icons: material3 1.4 no longer ships material-icons-core.
+            if (screen == "main") TextButton({ screen = "settings" }) { Text(stringResource(R.string.settings)) }
+            else TextButton(back) { Text(stringResource(R.string.back)) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val a = address
-            if (a == null) {
-                SearchScreen { picked ->
+            when {
+                screen == "settings" -> SettingsScreen(address, onOpen = { screen = it }, onTest = {
+                    askThen { scope.launch { val ok = fetch(ctx); deliver(ctx, LocalDate.now(STOCKHOLM), force = true, fetchFailed = !ok) } }
+                }) {
+                    prefs(ctx).edit { remove("address") }
+                    address = null
+                    screen = "main"
+                }
+                screen == "about" -> AboutScreen()
+                screen == "licenses" -> LicensesScreen()
+                a == null -> SearchScreen { picked ->
                     prefs(ctx).edit { putString("address", picked) }
                     address = picked
                     askThen {}
                 }
-            } else {
-                MainScreen(a, askThen) {
-                    prefs(ctx).edit { remove("address") }
-                    address = null
-                }
+                else -> MainScreen(a)
             }
         }
         Text(stringResource(R.string.disclaimer_short), style = MaterialTheme.typography.bodySmall)
     }
-    if (showAbout) AboutDialog { showAbout = false }
 }
 
 @Composable
-fun AboutDialog(onClose: () -> Unit) {
+fun SettingsScreen(address: String?, onOpen: (String) -> Unit, onTest: () -> Unit, onChangeAddress: () -> Unit) {
     val ctx = LocalContext.current
-    val uri = LocalUriHandler.current
+    var time by remember { mutableStateOf(notifyTime(ctx)) }
     val lang = prefs(ctx).getString("lang", "").orEmpty()
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.close)) } },
-        title = { Text(stringResource(R.string.about_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.about_text))
-                Text(stringResource(R.string.about_holidays), fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.about_privacy))
-                TextButton({ uri.openUri("https://github.com/NissesSenap/ale-sophamtning") }) { Text(stringResource(R.string.source_code)) }
-                Text(stringResource(R.string.licenses_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.licenses_app))
-                Text(stringResource(R.string.licenses_deps), style = MaterialTheme.typography.bodySmall)
-                TextButton({ uri.openUri("https://www.apache.org/licenses/LICENSE-2.0") }) { Text(stringResource(R.string.licenses_link)) }
-                Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
-                listOf("" to R.string.lang_system, "sv" to R.string.lang_sv, "en" to R.string.lang_en).forEach { (tag, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            if (tag != lang) {
-                                prefs(ctx).edit(commit = true) { putString("lang", tag) }
-                                (ctx as Activity).recreate()
-                            }
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = tag == lang, onClick = null)
-                        Text(stringResource(label), Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp))
-                    }
-                }
-            }
+    val heading = MaterialTheme.typography.titleMedium
+    Text(stringResource(R.string.settings_address), style = heading)
+    if (address != null) Text(address)
+    OutlinedButton(onChangeAddress, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
+        Text(stringResource(R.string.change_address))
+    }
+    Text(stringResource(R.string.settings_reminder), style = heading)
+    OutlinedButton(
+        onClick = {
+            TimePickerDialog(ctx, { _, h, m ->
+                prefs(ctx).edit { putInt("hour", h); putInt("minute", m) }
+                time = notifyTime(ctx)
+                armAlarm(ctx)
+                schedulePeriodicFetch(ctx, timeChanged = true)
+                fetchSoon(ctx)
+            }, time.hour, time.minute, true).show()
         },
-    )
+        shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp),
+    ) { Text(stringResource(R.string.notify_time, time.toString())) }
+    Text(stringResource(R.string.language), style = heading)
+    Row {
+        listOf("" to R.string.lang_system, "sv" to R.string.lang_sv, "en" to R.string.lang_en).forEach { (tag, label) ->
+            Row(
+                Modifier.weight(1f).heightIn(min = 44.dp).clickable {
+                    if (tag != lang) {
+                        prefs(ctx).edit(commit = true) { putString("lang", tag) }
+                        (ctx as Activity).recreate()
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = tag == lang, onClick = null)
+                Text(stringResource(label), Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+    Button(onTest, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
+        Text(stringResource(R.string.test_notification))
+    }
+    Column {
+        HorizontalDivider()
+        listOf("about" to R.string.about_title, "licenses" to R.string.licenses_title).forEach { (target, label) ->
+            Text(stringResource(label), Modifier.fillMaxWidth().clickable { onOpen(target) }.padding(vertical = 14.dp))
+            HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+fun AboutScreen() {
+    val uri = LocalUriHandler.current
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.about_text))
+        Text(stringResource(R.string.holiday_disclaimer), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.about_holiday_check))
+        Text(stringResource(R.string.about_privacy))
+        TextButton({ uri.openUri("https://github.com/NissesSenap/ale-sophamtning") }) { Text(stringResource(R.string.source_code)) }
+    }
+}
+
+@Composable
+fun LicensesScreen() {
+    val uri = LocalUriHandler.current
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.licenses_app))
+        Text(stringResource(R.string.licenses_deps), style = MaterialTheme.typography.bodySmall)
+        TextButton({ uri.openUri("https://www.apache.org/licenses/LICENSE-2.0") }) { Text(stringResource(R.string.licenses_link)) }
+    }
 }
 
 @Composable
@@ -196,17 +248,16 @@ fun SearchScreen(onPick: (String) -> Unit) {
 }
 
 @Composable
-fun MainScreen(address: String, askThen: (() -> Unit) -> Unit, onChangeAddress: () -> Unit) {
+fun MainScreen(address: String) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     var bins by remember { mutableStateOf(cachedBins(ctx)) }
     var error by remember { mutableStateOf(false) }
-    var time by remember { mutableStateOf(notifyTime(ctx)) }
     var blocked by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) { // re-check when coming back from settings or the permission dialog
         blocked = notificationsBlocked(ctx)
         onPauseOrDispose {}
     }
+    // ponytail: also re-runs when coming back from the settings screen; one small request, keeps the code flat.
     LaunchedEffect(address) { // app start / address change: refresh the cache the alarm reads
         try {
             error = !fetch(ctx)
@@ -215,6 +266,7 @@ fun MainScreen(address: String, askThen: (() -> Unit) -> Unit, onChangeAddress: 
             armAlarm(ctx) // after the fetch: a first alarm may fire at once (see nextAlarm); also undoes a force-stop
         }
     }
+    Text(address, style = MaterialTheme.typography.titleMedium)
     if (blocked) {
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
             Column(Modifier.padding(12.dp)) {
@@ -225,45 +277,21 @@ fun MainScreen(address: String, askThen: (() -> Unit) -> Unit, onChangeAddress: 
             }
         }
     }
-    Text(address, style = MaterialTheme.typography.titleMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onChangeAddress, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
-            Text(stringResource(R.string.change_address))
-        }
-        Button({
-            askThen {
-                scope.launch { // fresh data, then always post something
-                    val ok = fetch(ctx)
-                    if (ok) bins = cachedBins(ctx)
-                    deliver(ctx, LocalDate.now(STOCKHOLM), force = true, fetchFailed = !ok)
-                }
-            }
-        }, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
-            Text(stringResource(R.string.test_notification))
-        }
-    }
-    OutlinedButton(
-        onClick = {
-            TimePickerDialog(ctx, { _, h, m ->
-                prefs(ctx).edit { putInt("hour", h); putInt("minute", m) }
-                time = notifyTime(ctx)
-                armAlarm(ctx)
-                schedulePeriodicFetch(ctx, timeChanged = true)
-                fetchSoon(ctx)
-            }, time.hour, time.minute, true).show()
-        },
-        shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp),
-    ) { Text(stringResource(R.string.notify_time, time.toString())) }
     if (error) Text(stringResource(R.string.schedule_failed), color = MaterialTheme.colorScheme.error)
     if (bins?.isEmpty() == true) Text(stringResource(R.string.no_pickups))
-    Text(stringResource(R.string.holiday_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.holiday_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val today = LocalDate.now(STOCKHOLM)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(bins.orEmpty()) { b ->
             OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(b.type, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(if (b.moved) R.string.next_pickup_moved else R.string.next_pickup, b.next), fontWeight = FontWeight.SemiBold)
-                    if (b.unverifiedHoliday) Text(stringResource(R.string.notif_unverified_holiday), color = MaterialTheme.colorScheme.error)
+                    if (isPast(b, today)) {
+                        Text(stringResource(R.string.next_date_soon), fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text(stringResource(if (b.moved) R.string.next_pickup_moved else R.string.next_pickup, b.next), fontWeight = FontWeight.SemiBold)
+                        if (b.unverifiedHoliday) Text(stringResource(R.string.notif_unverified_holiday), color = MaterialTheme.colorScheme.error)
+                    }
                     Text(b.frequency, style = MaterialTheme.typography.bodyMedium)
                     Text(b.size, style = MaterialTheme.typography.bodySmall)
                 }

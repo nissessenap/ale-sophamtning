@@ -143,3 +143,6 @@ fun reminderText(r: Reminder, str: (id: Int, arg: String) -> String): String {
         str(R.string.notif_soon, join(r.unverified)) + " " + str(R.string.notif_unverified_holiday, "")
     return listOfNotNull(certain, soon).joinToString("\n")
 }
+
+/** The cached/API date is already gone (e.g. a jämn/udda bin right after a moved pickup): the UI hides it. */
+fun isPast(b: Bin, today: LocalDate): Boolean = b.date?.isBefore(today) == true

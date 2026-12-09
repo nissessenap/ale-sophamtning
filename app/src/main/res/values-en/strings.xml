@@ -6,22 +6,25 @@
     <string name="schedule_failed">Could not load the schedule</string>
     <string name="address_not_found">Address not found</string>
     <string name="change_address">Change address</string>
-    <string name="test_notification">Test notification</string>
+    <string name="test_notification">Send test notification</string>
     <string name="notify_time">Notify the evening before at %1$s</string>
     <string name="no_pickups">No pickups found for this address.</string>
     <string name="next_pickup">Next pickup: %1$s</string>
     <string name="next_pickup_moved">Next pickup: %1$s (moved, public holiday)</string>
-    <string name="holiday_short">Holiday changes are entered by hand and may be wrong. Check ale.se before holidays.</string>
+    <string name="next_date_soon">Next date coming soon</string>
+    <string name="holiday_disclaimer" formatted="false">Holiday changes are entered by hand and may be missing or wrong. We take no responsibility for missed pickups – check ale.se to be 100% sure.</string>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="settings_address">Address</string>
+    <string name="settings_reminder">Reminder</string>
+    <string name="about_holiday_check">They are checked nightly against ale.se by an automated job and reviewed by a human before they are added.</string>
 
-    <string name="about">About</string>
     <string name="about_title">About the app</string>
     <string name="about_text">This is an unofficial open-source app. It is not developed by or affiliated with Ale kommun. Pickup dates come from Ale kommun\'s public waste collection calendar (tömningskalender).</string>
     <string name="about_privacy">No data is collected. The app only contacts edp.ale.se and GitHub (for holiday updates).</string>
-    <string name="about_holidays">Changed pickup days around public holidays are entered by hand by the people who maintain the app and may be missing or wrong. Always check ale.se yourself before holidays.</string>
     <string name="source_code">Source code on GitHub</string>
     <string name="language">Language</string>
     <string name="lang_system">System</string>
-    <string name="close">Close</string>
     <string name="licenses_title">Open source licences</string>
     <string name="licenses_app">The app is open source under the MIT License. It uses these libraries:</string>
     <string name="licenses_link">Read the Apache License 2.0</string>

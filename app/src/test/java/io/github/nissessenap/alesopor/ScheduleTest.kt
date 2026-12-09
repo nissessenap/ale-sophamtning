@@ -193,4 +193,12 @@ class ScheduleTest {
         // 05:30 UTC is 06:30 in Stockholm: the device zone doesn't matter.
         assertEquals(Outcome.TooLate, reminderFor(bins, d("2026-12-09"), at("2026-12-10", 5, 30, ZoneId.of("UTC"))))
     }
+
+    @Test fun pastDatesAreHidden() {
+        val today = d("2026-12-09")
+        assertTrue(isPast(Bin("Rest", "2026-12-08", "", ""), today))
+        assertFalse(isPast(Bin("Rest", "2026-12-09", "", ""), today))
+        assertFalse(isPast(Bin("Rest", "2026-12-10", "", ""), today))
+        assertFalse(isPast(Bin("Slam", "Jan 2027", "", ""), today)) // month-only text is never "past"
+    }
 }
