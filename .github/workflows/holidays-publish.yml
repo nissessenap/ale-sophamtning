@@ -1,0 +1,82 @@
+name: Publish signed holidays
+
+on:
+  push:
+    branches: [main]
+    paths: [app/src/main/assets/holidays.json]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: holidays-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: holidays
+    permissions:
+      contents: write
+    env:
+      TAG: holidays
+      DATA: app/src/main/assets/holidays.json
+      PUB: app/src/main/assets/holidays.pub.pem
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            uploads.github.com:443
+            *.actions.githubusercontent.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/src/main/assets/holidays.json
+            /app/src/main/assets/holidays.pub.pem
+
+      - name: Sign
+        env:
+          HOLIDAYS_SIGNING_KEY: ${{ secrets.HOLIDAYS_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$HOLIDAYS_SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$DATA" "$RUNNER_TEMP/out/holidays.json"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/out/holidays.json.sig" "$RUNNER_TEMP/out/holidays.json"
+
+      - name: Remove key
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/key.pem" ]; then shred -u "$RUNNER_TEMP/key.pem"; fi
+
+      - name: Verify with the app's public key
+        run: |
+          set -euo pipefail
+          # Fails while holidays.pub.pem is still the placeholder, or if the secret doesn't match it.
+          openssl pkey -pubin -in "$PUB" -noout -text | grep -q 'NIST CURVE: P-256'
+          openssl dgst -sha256 -verify "$PUB" -signature "$RUNNER_TEMP/out/holidays.json.sig" "$RUNNER_TEMP/out/holidays.json"
+          python3 -I -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))["updated"]' "$RUNNER_TEMP/out/holidays.json"
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber holidays.json holidays.json.sig
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+              --title "Holiday data (signed)" \
+              --notes "Signed holiday moves fetched by the app. Updated automatically by holidays-publish.yml; see docs/RELEASING.md." \
+              holidays.json holidays.json.sig
+          fi

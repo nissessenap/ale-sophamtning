@@ -52,7 +52,11 @@ object Api {
 }
 
 /** Ale's errors come back as HTTP 500 + an HTML "Runtime Error" page, never JSON, hence [requireJson]. */
-private suspend fun http(url: String, postBody: String? = null, requireJson: Boolean = true): String = withContext(Dispatchers.IO) {
+private suspend fun http(url: String, postBody: String? = null, requireJson: Boolean = true): String =
+    httpBytes(url, postBody, requireJson).toString(Charsets.UTF_8)
+
+/** Follows redirects within https (GitHub release downloads redirect to release-assets.githubusercontent.com). */
+private suspend fun httpBytes(url: String, postBody: String? = null, requireJson: Boolean = true): ByteArray = withContext(Dispatchers.IO) {
     val c = URL(url).openConnection() as HttpURLConnection
     try {
         c.connectTimeout = 15_000
@@ -66,45 +70,58 @@ private suspend fun http(url: String, postBody: String? = null, requireJson: Boo
         if (c.responseCode != 200 || (requireJson && c.contentType?.contains("json") != true)) {
             throw IOException("HTTP ${c.responseCode} ${c.contentType}")
         }
-        c.inputStream.bufferedReader().use { it.readText() }
+        c.inputStream.use { it.readBytes() }
     } finally {
         c.disconnect()
     }
 }
 
-private const val HOLIDAYS_URL = "https://raw.githubusercontent.com/NissesSenap/ale-sophamtning/main/app/src/main/assets/holidays.json"
+// Fixed release `holidays`, published by .github/workflows/holidays-publish.yml (signed, see docs/RELEASING.md).
+private const val HOLIDAYS_URL = "https://github.com/NissesSenap/ale-sophamtning/releases/download/holidays/holidays.json"
 
 /** Atomic replace, so a reader (the alarm) never sees half a file. */
-private fun writeAtomic(f: File, text: String) {
+private fun writeAtomic(f: File, text: String) = writeAtomic(f, text.toByteArray())
+
+private fun writeAtomic(f: File, bytes: ByteArray) {
     val tmp = File(f.path + ".tmp")
-    tmp.writeText(text)
+    tmp.writeBytes(bytes)
     tmp.renameTo(f)
 }
 
+/** Compiled-in public key for the signed holiday data; null while the asset is still the placeholder. */
+private fun holidaysKey(ctx: Context) = runCatching { parsePublicKey(ctx.assets.open("holidays.pub.pem").bufferedReader().use { it.readText() }) }.getOrNull()
+
+private fun bundledHolidays(ctx: Context) = runCatching { parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() }) }.getOrNull()
+
+/** The cached download, re-verified on every load: a cache file without a valid signature is ignored. */
+private fun cachedHolidays(ctx: Context) = runCatching {
+    verifiedHolidays(File(ctx.filesDir, "holidays.json").readBytes(), File(ctx.filesDir, "holidays.json.sig").readBytes(), holidaysKey(ctx))
+}.getOrNull()
+
 /**
- * Fetch the remote holidays.json into filesDir, at most once per 24h (failures count too).
- * A failed fetch keeps the old cache and the bundled asset.
+ * Fetch the signed remote holidays.json into filesDir, at most once per 24h (failures count too). Only cached if
+ * the signature verifies and it is not older than the bundled/cached data ([acceptDownload]). Any failure keeps
+ * the old cache and the bundled asset, silently.
  */
 private suspend fun refreshHolidays(ctx: Context) = withContext(Dispatchers.IO) {
     val now = System.currentTimeMillis()
     if (now - prefs(ctx).getLong("holidaysAt", 0) in 0 until TimeUnit.HOURS.toMillis(24)) return@withContext
     prefs(ctx).edit { putLong("holidaysAt", now) }
     try {
-        val text = http(HOLIDAYS_URL, requireJson = false) // raw.githubusercontent serves text/plain
-        parseHolidays(text) // validate before caching
-        writeAtomic(File(ctx.filesDir, "holidays.json"), text)
+        val data = httpBytes(HOLIDAYS_URL, requireJson = false) // release assets are application/octet-stream
+        val sig = httpBytes("$HOLIDAYS_URL.sig", requireJson = false)
+        acceptDownload(data, sig, holidaysKey(ctx), bundledHolidays(ctx), cachedHolidays(ctx)) ?: return@withContext
+        // A crash between the two renames leaves a mismatched pair: it fails verification and is ignored.
+        writeAtomic(File(ctx.filesDir, "holidays.json.sig"), sig)
+        writeAtomic(File(ctx.filesDir, "holidays.json"), data)
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) { // ponytail: repo is private for now, so this 404s; that's expected
+    } catch (_: Exception) { // offline, 404 (not published yet), etc.: keep what we have
     }
 }
 
-/** Holiday moves from local data only: the cached remote copy merged with the bundled asset. Never throws. */
-fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> {
-    val bundled = runCatching { parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() }) }.getOrNull()
-    val cached = runCatching { parseHolidays(File(ctx.filesDir, "holidays.json").readText()) }.getOrNull()
-    return mergeHolidays(bundled, cached)
-}
+/** Holiday moves from local data only: the verified cached download merged with the bundled asset. Never throws. */
+fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> = mergeHolidays(bundledHolidays(ctx), cachedHolidays(ctx))
 
 /**
  * Fetch the saved address's schedule into the cache: filesDir/schedule.json, plus fetch time and address in prefs.
