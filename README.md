@@ -80,6 +80,12 @@ Signed APKs are published on GitHub Releases by a tag-triggered workflow; see
 [docs/RELEASING.md](docs/RELEASING.md) for how to cut and verify one. Repo settings live in
 [scripts/harden-repo.sh](scripts/harden-repo.sh). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
+APK signing certificate SHA-256:
+
+```
+8F:57:C6:5E:62:0E:1D:27:01:AA:E2:0A:5C:EE:99:DB:45:06:3E:7C:5B:63:97:C6:B4:EF:73:34:9E:7D:C9:BD
+```
+
 ## License
 
 [MIT](LICENSE). Libraries used (AndroidX, Jetpack Compose, WorkManager, Kotlin) are Apache License 2.0;
