@@ -1,29 +1,38 @@
 name: Holiday update
 
 # Needs repo setting: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+# Runs only on schedule/manual dispatch from the default branch: it never checks out or runs PR code.
 
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: holidays-update
+  cancel-in-progress: false
 
 jobs:
   update:
+    # workflow_dispatch can target any branch; only run the default branch's code.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # push bot/holidays-update
+      pull-requests: write # open the PR
     env:
       TZ: Europe/Stockholm
       BRANCH: bot/holidays-update
       FILE: app/src/main/assets/holidays.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not stored in .git/config, so the scraper and tests never see it.
+          # Only the last step gets it, through GH_TOKEN and gh's credential helper.
+          persist-credentials: false
 
       - name: Unit tests
         run: python3 -I -m unittest discover scripts
@@ -35,6 +44,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.repository.default_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if git diff --quiet -- "$FILE"; then
             echo "holidays.json unchanged"
@@ -43,13 +53,15 @@ jobs:
           git diff -- "$FILE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Authenticate git with GH_TOKEN for this step only (nothing written to disk).
+          authgit() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
           git switch -C "$BRANCH"
           git commit -m "chore(holidays): update holidays.json from ale.se" -- "$FILE"
           # Push only if the bot branch doesn't already hold this exact file.
-          if git fetch --quiet origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD -- "$FILE"; then
+          if authgit fetch --quiet origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD -- "$FILE"; then
             echo "$BRANCH already up to date"
           else
-            git push --force origin "$BRANCH"
+            authgit push --force origin "$BRANCH"
           fi
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
             gh pr create --head "$BRANCH" --base "$BASE" \
@@ -58,5 +70,5 @@ jobs:
 
           **Before merging:** compare every changed date with the tables on ale.se. The scraper only reads hand-edited HTML.
 
-          Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          Workflow run: $RUN_URL"
           fi
