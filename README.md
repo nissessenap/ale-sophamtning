@@ -24,11 +24,13 @@ before each holiday. When it does, edit [app/src/main/assets/holidays.json](app/
 
 ```json
 {
-  "updated": "2026-12-02",
+  "moves": { "2026-12-21": "2026-12-20", "2026-12-22": "2026-12-20" },
   "source": "https://ale.se/...",
-  "moves": { "2026-12-21": "2026-12-20", "2026-12-22": "2026-12-20" }
+  "updated": "2026-12-02"
 }
 ```
+
+Keep keys sorted with 2-space indent and a trailing newline (the scraper writes it that way).
 
 - `moves`: ordinary pickup date (as the API returns it) → the new date. For "X eller Y", use X, the first day.
 - `updated`: date of Ale's notice. Bump it on every edit; when sources disagree, the newest `updated` wins.
@@ -36,6 +38,20 @@ before each holiday. When it does, edit [app/src/main/assets/holidays.json](app/
 
 The app fetches this file from GitHub raw (`main` branch) and caches it, so a fix reaches users
 without a new release. (The fetch only works once the repo is public; until then the bundled copy is used.)
+
+### Automatisk helguppdatering
+
+A nightly GitHub Action ([holidays.yml](.github/workflows/holidays.yml)) runs
+[scripts/holidays_scraper.py](scripts/holidays_scraper.py) against ale.se. When Ale has published
+new or changed holiday tables, it opens (or updates) a PR from `bot/holidays-update` that adds them to
+`holidays.json`. It never deletes old entries, and it fails (GitHub emails you) if the tables are there
+but can't be parsed. Most of the year there are no tables and nothing happens.
+
+**The bot PR still needs a human:** compare every date in it with ale.se before merging. Ale edits the
+page by hand. PRs opened by the bot don't trigger the `Test` workflow, so close and reopen the PR (or run
+`./gradlew testDebugUnitTest` locally) to get the app tests. Scraper tests: `python3 -I -m unittest discover scripts`.
+The repo setting *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*
+must be on.
 
 ## Build, test, install
 
