@@ -52,9 +52,8 @@ mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
 cd ~/.android-keys
 DN="CN=NissesSenap, O=ale-sophamtning"
 
-# K0 and C_K1: RSA, any JDK 21+ keytool (e.g. ~/.local/jdk-21/bin/keytool or /usr/bin/keytool)
-keytool -genkeypair -storetype PKCS12 -keystore ale-k0.p12  -alias k0  \
-  -keyalg RSA -keysize 4096 -validity 10000 -dname "$DN"
+# K0 already exists: ale-sophamtning-upload.p12 (alias upload), used for v0.1.0.
+# C_K1: RSA, any JDK 21+ keytool (e.g. ~/.local/jdk-21/bin/keytool or /usr/bin/keytool)
 keytool -genkeypair -storetype PKCS12 -keystore ale-ck1.p12 -alias ck1 \
   -keyalg RSA -keysize 4096 -validity 10000 -dname "$DN"
 
@@ -80,10 +79,10 @@ read -rs -p 'PQ_K1 password: ' PQ_PASS;  echo
 export K0_PASS CK1_PASS PQ_PASS
 
 "$BT/apksigner" rotate --out lineage-classical.bin \
-  --old-signer --ks ale-k0.p12  --ks-key-alias k0  --ks-pass env:K0_PASS --set-rollback true \
+  --old-signer --ks ale-sophamtning-upload.p12  --ks-key-alias upload  --ks-pass env:K0_PASS --set-rollback true \
   --new-signer --ks ale-ck1.p12 --ks-key-alias ck1 --ks-pass env:CK1_PASS
 "$BT/apksigner" rotate --out lineage-pqc.bin \
-  --old-signer --ks ale-k0.p12  --ks-key-alias k0  --ks-pass env:K0_PASS --set-rollback true \
+  --old-signer --ks ale-sophamtning-upload.p12  --ks-key-alias upload  --ks-pass env:K0_PASS --set-rollback true \
   --new-signer --ks ale-pqk1.p12 --ks-key-alias pqk1 --ks-pass env:PQ_PASS
 "$BT/apksigner" lineage --in lineage-classical.bin --print-certs
 "$BT/apksigner" lineage --in lineage-pqc.bin --print-certs
@@ -96,7 +95,7 @@ With the same shell (passwords still exported), sign a local build the way CI do
 ```sh
 cd ~/projects/oss/ale-sophamtning   # your checkout
 ./gradlew assembleRelease
-K0_KS=~/.android-keys/ale-k0.p12  K0_ALIAS=k0 \
+K0_KS=~/.android-keys/ale-sophamtning-upload.p12  K0_ALIAS=upload \
 CK1_KS=~/.android-keys/ale-ck1.p12 CK1_ALIAS=ck1 \
 PQ_KS=~/.android-keys/ale-pqk1.p12 PQ_ALIAS=pqk1 \
 LINEAGE_DIR=~/.android-keys \
@@ -134,10 +133,7 @@ history).
 R=NissesSenap/ale-sophamtning
 cd ~/.android-keys
 
-# K0
-base64 -w0 ale-k0.p12 | gh secret set ANDROID_KEYSTORE_BASE64 --env release -R $R
-gh secret set ANDROID_KEYSTORE_PASSWORD --env release -R $R
-gh secret set ANDROID_KEY_ALIAS --env release -R $R --body k0
+# K0: ANDROID_KEYSTORE_* already set (ale-sophamtning-upload.p12)
 
 # C_K1
 base64 -w0 ale-ck1.p12 | gh secret set ANDROID_HYBRID_CLASSICAL_KEYSTORE_BASE64 --env release -R $R
@@ -158,7 +154,7 @@ gh secret set ANDROID_HYBRID_PQC_KEY_ALIAS --env release -R $R --body pqk1
 Put the three certificate SHA-256 fingerprints in the README (each release's notes list them too):
 
 ```sh
-for ks in ale-k0 ale-ck1 ale-pqk1; do /usr/bin/keytool -list -v -keystore ~/.android-keys/$ks.p12 | grep SHA256; done
+for ks in ale-sophamtning-upload ale-ck1 ale-pqk1; do /usr/bin/keytool -list -v -keystore ~/.android-keys/$ks.p12 | grep SHA256; done
 ```
 
 ### Later: dropping K0's rollback capability
@@ -168,7 +164,7 @@ histories must stay identical), then commit them (export `K0_PASS` with `read -s
 
 ```sh
 "$BT/apksigner" lineage --in signing/lineage-classical.bin --out lineage-classical.new \
-  --signer --ks ~/.android-keys/ale-k0.p12 --ks-pass env:K0_PASS --set-rollback false
+  --signer --ks ~/.android-keys/ale-sophamtning-upload.p12 --ks-pass env:K0_PASS --set-rollback false
 # same for lineage-pqc.bin
 ```
 
