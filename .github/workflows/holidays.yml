@@ -1,9 +1,5 @@
 name: Holiday update
 
-# Pushes and opens the PR with the bot GitHub App's token (scripts/create-bot-app.sh), so the PR's
-# pull_request checks run. Runs only on schedule/manual dispatch from the default branch: it never checks
-# out or runs PR code.
-
 on:
   schedule:
     - cron: "17 3 * * *"

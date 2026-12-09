@@ -137,7 +137,7 @@ say "Environment 'holidays' (branch main only, no approval; holds HOLIDAYS_SIGNI
 # only this environment can produce.
 ensure_env holidays branch main
 
-say "Environment 'bot' (branch main only, no approval; holds the bot app key from scripts/create-bot-app.sh)"
+say "Environment 'bot' (branch main only, no approval)"
 ensure_env bot branch main
 
 for env in release holidays bot; do

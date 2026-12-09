@@ -1,8 +1,5 @@
 name: Release Please
 
-# Uses the bot GitHub App's token (scripts/create-bot-app.sh): unlike GITHUB_TOKEN, its release PR fires the
-# pull_request checks and its v* tag fires release.yml.
-
 on:
   push:
     branches: [main]

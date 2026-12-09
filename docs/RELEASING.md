@@ -18,29 +18,13 @@ There is no approval click. The `v*` tag ruleset blocks updating and deleting ta
 creating them, so release-please can. Trade-off: any workflow with `contents: write` can create a release
 tag.
 
-release-please and the [holidays bot](../.github/workflows/holidays.yml) act through a GitHub App, not
-`GITHUB_TOKEN`: PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows, so the required
-`test`/`lint-workflows` checks would never run on their PRs and the tag would not start release.yml.
+release-please and the [holidays bot](../.github/workflows/holidays.yml) use a GitHub App token (environment
+`bot`), since PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows.
 
 > **Needs a public repo.** On GitHub Free/Pro/Team, artifact attestations and the free tier of
 > `step-security/harden-runner` are public-repo only (Free also lacks environment secrets for private repos). While private the attestation step is skipped, and harden-runner provides no
 > protection (it runs in `audit` mode). After the first public release run, check its insights and switch
 > `egress-policy` to `block`.
-
-## One-time: bot app
-
-```sh
-scripts/create-bot-app.sh
-```
-
-It creates the `bot` environment (branch `main` only), then opens your browser on GitHub's "create app from
-manifest" page: click **Create GitHub App**. The app gets `contents` and `pull_requests` write, no webhook.
-The script stores its private key as `BOT_APP_PRIVATE_KEY` and its client ID as `BOT_APP_CLIENT_ID` in
-that environment, without printing or saving the key, then opens the install page: choose **Only select
-repositories → ale-sophamtning** and **Install**. Never install it on all repositories.
-
-Nothing to back up: if the key is lost or leaks, generate a new one (and delete the old) in the app's
-settings and pipe it into `gh secret set BOT_APP_PRIVATE_KEY --env bot -R NissesSenap/ale-sophamtning`.
 
 ## One-time: the upload key
 
