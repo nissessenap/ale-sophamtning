@@ -74,6 +74,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 With several devices attached, add `-s <serial>`. On the emulator: `emulator -avd ale_poc &` first.
 "Skicka testnotis" (in *Inställningar*) runs the check immediately and always posts a notification.
 
+## Releases and security
+
+Signed APKs are published on GitHub Releases by a tag-triggered workflow; see
+[docs/RELEASING.md](docs/RELEASING.md) for how to cut and verify one. Repo settings live in
+[scripts/harden-repo.sh](scripts/harden-repo.sh). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE). Libraries used (AndroidX, Jetpack Compose, WorkManager, Kotlin) are Apache License 2.0;

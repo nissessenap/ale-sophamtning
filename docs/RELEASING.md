@@ -1,0 +1,76 @@
+# Releasing
+
+Pushing a `v*` tag runs [release.yml](../.github/workflows/release.yml):
+
+1. `build` – no secrets, read-only token: tests + `./gradlew assembleRelease` (unsigned, R8-minified APK).
+2. `sign-release` – environment `release` (tags `v*` only, you approve it): zipalign + `apksigner` from the
+   runner's SDK, build-provenance attestation, GitHub release with the APK and its `.sha256`. It runs no repo
+   code, so a malicious Gradle plugin or dependency in `build` never sees the key.
+
+> **Needs a public repo.** On GitHub Free/Pro/Team, environment required reviewers, artifact attestations and
+> the free tier of `step-security/harden-runner` are public-repo only (Free also lacks environment secrets
+> for private repos). While private the attestation step is skipped, and harden-runner provides no
+> protection (it runs in `audit` mode). After the first public release run, check its insights and switch
+> `egress-policy` to `block`.
+
+## One-time: the upload key
+
+Create a PKCS12 keystore **outside the repo**. PKCS12 has one password for store and key, so you only need
+`ANDROID_KEYSTORE_PASSWORD` (the workflow uses it for the key when `ANDROID_KEY_PASSWORD` is unset).
+
+```sh
+mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
+keytool -genkeypair -v \
+  -storetype PKCS12 -keystore ~/.android-keys/ale-sophamtning-upload.p12 \
+  -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=NissesSenap, O=ale-sophamtning"
+```
+
+(10000 days is about 27 years. Google Play requires validity past 2033.)
+
+**Back it up** now: the `.p12` file and its password in your password manager, and one offline copy
+(encrypted USB stick). Losing it means users can't update without uninstalling.
+
+Upload it to the environment secrets (only `sign-release` can read them):
+
+```sh
+R=NissesSenap/ale-sophamtning
+base64 -w0 ~/.android-keys/ale-sophamtning-upload.p12 | gh secret set ANDROID_KEYSTORE_BASE64 --env release -R $R
+gh secret set ANDROID_KEYSTORE_PASSWORD --env release -R $R   # prompts, stays out of shell history
+gh secret set ANDROID_KEY_ALIAS --env release -R $R --body upload
+# ANDROID_KEY_PASSWORD: only for a JKS keystore with a separate key password.
+```
+
+Publish the certificate fingerprint (README / release notes) so users can check it:
+
+```sh
+keytool -list -v -keystore ~/.android-keys/ale-sophamtning-upload.p12 -alias upload | grep SHA256
+```
+
+## Cutting a release
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, merge to `main`.
+2. Tag and push (only admins may create `v*` tags):
+   ```sh
+   git switch main && git pull
+   git tag -a v0.2 -m v0.2 && git push origin v0.2
+   ```
+3. Actions → the *Release* run → *Review deployments* → approve `release`.
+
+## Verifying a release
+
+```sh
+gh attestation verify ale-sophamtning-v0.2.apk -R NissesSenap/ale-sophamtning
+sha256sum -c ale-sophamtning-v0.2.apk.sha256
+apksigner verify --print-certs ale-sophamtning-v0.2.apk   # from Android SDK build-tools
+```
+
+The `certificate SHA-256 digest` must match the one published in the README/release notes. The attestation
+proves the APK was built and signed by this repo's `release.yml` at that tag.
+
+## Google Play
+
+If the app goes to Play, enroll in Play App Signing: Google holds the app signing key and this key becomes
+the **upload key**. A lost or leaked upload key can then be reset through Play Console support. Play installs
+are signed with Google's key, so their certificate differs from the GitHub APK's: the two can't update each
+other.
