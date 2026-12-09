@@ -1,0 +1,62 @@
+name: Holiday update
+
+# Needs repo setting: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: holidays-update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Stockholm
+      BRANCH: bot/holidays-update
+      FILE: app/src/main/assets/holidays.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Unit tests
+        run: python3 -I -m unittest discover scripts
+
+      - name: Scrape ale.se
+        run: python3 -I scripts/holidays_scraper.py
+
+      - name: Create or update PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          if git diff --quiet -- "$FILE"; then
+            echo "holidays.json unchanged"
+            exit 0
+          fi
+          git diff -- "$FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -m "chore(holidays): update holidays.json from ale.se" -- "$FILE"
+          # Push only if the bot branch doesn't already hold this exact file.
+          if git fetch --quiet origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD -- "$FILE"; then
+            echo "$BRANCH already up to date"
+          else
+            git push --force origin "$BRANCH"
+          fi
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$BRANCH" --base "$BASE" \
+              --title "chore(holidays): update holidays.json from ale.se" \
+              --body "Automatic update from https://ale.se/bygga-och-bo/avfall-och-atervinning/hamtning-av-avfall.html
+
+          **Before merging:** compare every changed date with the tables on ale.se. The scraper only reads hand-edited HTML.
+
+          Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
