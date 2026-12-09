@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generic trash bin inside the 66dp safe zone. Also the monochrome (themed icon) layer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M47,31h14v5h-3v-2h-8v2h-3z M35,37h38v5h-38z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M38,45h32l-3,31h-26z M45,51h3v19h-3z M52.5,51h3v19h-3z M60,51h3v19h-3z" />
+</vector>

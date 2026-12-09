@@ -1,14 +1,19 @@
 package io.github.nissessenap.alesopor
 
 import android.Manifest
+import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,17 +24,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,22 +48,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
+/** [ctx] with the in-app language from prefs applied ("" = follow system). Use it for notification text too. */
+fun localized(ctx: Context): Context {
+    val tag = prefs(ctx).getString("lang", "").orEmpty()
+    if (tag.isEmpty()) return ctx
+    val cfg = Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+    return ctx.createConfigurationContext(cfg)
+}
+
+// ponytail: no appcompat / per-app locales_config; the pref + attachBaseContext covers API 26+.
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(localized(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge() // status bar icons follow light/dark
         super.onCreate(savedInstanceState)
         scheduleDaily(this)
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -64,8 +92,12 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val ctx = LocalContext.current
     var address by remember { mutableStateOf(prefs(ctx).getString("address", null)) }
+    var showAbout by rememberSaveable { mutableStateOf(false) } // saveable: survives recreate() on language change
     Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Sophämtning Ale", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            TextButton({ showAbout = true }) { Text(stringResource(R.string.about)) }
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val a = address
             if (a == null) {
@@ -80,27 +112,63 @@ fun App() {
                 }
             }
         }
-        Text("Inofficiell app – ej kopplad till Ale kommun", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.disclaimer_short), style = MaterialTheme.typography.bodySmall)
     }
+    if (showAbout) AboutDialog { showAbout = false }
+}
+
+@Composable
+fun AboutDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val uri = LocalUriHandler.current
+    val lang = prefs(ctx).getString("lang", "").orEmpty()
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.about_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.about_text))
+                Text(stringResource(R.string.about_holidays), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.about_privacy))
+                TextButton({ uri.openUri("https://github.com/NissesSenap/ale-sophamtning") }) { Text(stringResource(R.string.source_code)) }
+                Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+                listOf("" to R.string.lang_system, "sv" to R.string.lang_sv, "en" to R.string.lang_en).forEach { (tag, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            if (tag != lang) {
+                                prefs(ctx).edit(commit = true) { putString("lang", tag) }
+                                (ctx as Activity).recreate()
+                            }
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = tag == lang, onClick = null)
+                        Text(stringResource(label), Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp))
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
 fun SearchScreen(onPick: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf(emptyList<String>()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(query) { // restarted on every keystroke = debounce
         error = null
         if (query.trim().length < 3) { hits = emptyList(); return@LaunchedEffect }
         delay(600)
-        hits = try { Api.search(query.trim()) } catch (e: Exception) { error = "Sökningen misslyckades"; emptyList() }
+        hits = try { Api.search(query.trim()) } catch (e: Exception) { error = R.string.search_failed; emptyList() }
     }
     OutlinedTextField(
         value = query, onValueChange = { query = it },
-        label = { Text("Sök din adress, t.ex. Ale Torg 7") },
+        label = { Text(stringResource(R.string.search_label)) },
         singleLine = true, shape = RoundedCornerShape(32.dp), modifier = Modifier.fillMaxWidth(),
     )
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
     LazyColumn {
         items(hits) { hit ->
             Text(hit, Modifier.fillMaxWidth().clickable { onPick(hit) }.padding(vertical = 14.dp))
@@ -114,16 +182,18 @@ fun MainScreen(address: String, onChangeAddress: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var bins by remember { mutableStateOf<List<Bin>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf(false) }
     var time by remember { mutableStateOf(notifyTime(ctx)) }
     LaunchedEffect(address) {
-        try { bins = Api.schedule(address) } catch (e: Exception) { error = "Kunde inte hämta schemat" }
+        try { bins = Api.schedule(address) } catch (e: Exception) { error = true }
     }
     Text(address, style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onChangeAddress, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) { Text("Byt adress") }
+        OutlinedButton(onChangeAddress, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
+            Text(stringResource(R.string.change_address))
+        }
         Button({ scope.launch { check(ctx, force = true) } }, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
-            Text("Testa notis nu")
+            Text(stringResource(R.string.test_notification))
         }
     }
     OutlinedButton(
@@ -135,15 +205,16 @@ fun MainScreen(address: String, onChangeAddress: () -> Unit) {
             }, time.hour, time.minute, true).show()
         },
         shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp),
-    ) { Text("Notis kvällen före kl. $time") }
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (bins?.isEmpty() == true) Text("Inga hämtningar hittades för adressen.")
+    ) { Text(stringResource(R.string.notify_time, time.toString())) }
+    if (error) Text(stringResource(R.string.schedule_failed), color = MaterialTheme.colorScheme.error)
+    if (bins?.isEmpty() == true) Text(stringResource(R.string.no_pickups))
+    Text(stringResource(R.string.holiday_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(bins.orEmpty()) { b ->
             OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(b.type, style = MaterialTheme.typography.titleMedium)
-                    Text("Nästa hämtning: ${b.next}" + if (b.moved) " (flyttad, helgdag)" else "", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(if (b.moved) R.string.next_pickup_moved else R.string.next_pickup, b.next), fontWeight = FontWeight.SemiBold)
                     Text(b.frequency, style = MaterialTheme.typography.bodyMedium)
                     Text(b.size, style = MaterialTheme.typography.bodySmall)
                 }
@@ -152,12 +223,11 @@ fun MainScreen(address: String, onChangeAddress: () -> Unit) {
     }
 }
 
-// Theme from docs/STYLE.md (light only for the PoC; system SansSerif instead of bundled Open Sans).
-private val Green700 = Color(0xFF006A32)
+// Theme from docs/STYLE.md (ponytail: system SansSerif instead of bundled Open Sans; dynamic colour off).
 private val Ink = Color(0xFF2F302E)
 private val Sage = Color(0xFFB9D5B8)
-private val Colors = lightColorScheme(
-    primary = Green700, onPrimary = Color.White,
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF006A32), onPrimary = Color.White,
     primaryContainer = Color(0xFFCCE4D7), onPrimaryContainer = Color(0xFF00210D),
     secondary = Color(0xFF007838), onSecondary = Color.White,
     secondaryContainer = Sage, onSecondaryContainer = Ink,
@@ -165,7 +235,21 @@ private val Colors = lightColorScheme(
     error = Color(0xFFBE4848), onError = Color.White,
     background = Color.White, onBackground = Ink, surface = Color.White, onSurface = Ink,
     surfaceVariant = Color(0xFFF2F2F2), onSurfaceVariant = Color(0xFF49506D),
+    surfaceContainer = Color(0xFFF7F7F7), surfaceContainerHigh = Color(0xFFF2F2F2), // dialogs; M3 default is lavender
     outline = Sage, outlineVariant = Color(0xFFCCCDCF),
+)
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF7FD8A0), onPrimary = Color(0xFF00391A),
+    primaryContainer = Color(0xFF006A32), onPrimaryContainer = Color(0xFFCCE4D7),
+    secondary = Sage, onSecondary = Color(0xFF1F3520),
+    secondaryContainer = Color(0xFF2E4A30), onSecondaryContainer = Sage,
+    tertiary = Color(0xFF8FD3A8), onTertiary = Color(0xFF00391A),
+    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+    background = Color(0xFF121412), onBackground = Color(0xFFE2E3DF),
+    surface = Color(0xFF121412), onSurface = Color(0xFFE2E3DF),
+    surfaceVariant = Color(0xFF2A2D2A), onSurfaceVariant = Color(0xFFC1C9C0),
+    surfaceContainer = Color(0xFF1C1F1C), surfaceContainerHigh = Color(0xFF242824),
+    outline = Color(0xFF5E7A60), outlineVariant = Color(0xFF3A403A),
 )
 private val base = Typography()
 private val Type = Typography(
@@ -178,5 +262,5 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun AppTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = Colors, typography = Type, shapes = AppShapes, content = content)
+fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = Type, shapes = AppShapes, content = content)

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="sv">
+    <string name="app_name" translatable="false">Sophämtning Ale</string>
+    <string name="disclaimer_short">Inofficiell app – ej kopplad till Ale kommun</string>
+    <string name="search_label">Sök din adress, t.ex. Ale Torg 7</string>
+    <string name="search_failed">Sökningen misslyckades</string>
+    <string name="schedule_failed">Kunde inte hämta schemat</string>
+    <string name="address_not_found">Adressen hittades inte</string>
+    <string name="change_address">Byt adress</string>
+    <string name="test_notification">Testa notis nu</string>
+    <string name="notify_time">Notis kvällen före kl. %1$s</string>
+    <string name="no_pickups">Inga hämtningar hittades för adressen.</string>
+    <string name="next_pickup">Nästa hämtning: %1$s</string>
+    <string name="next_pickup_moved">Nästa hämtning: %1$s (flyttad, helgdag)</string>
+    <string name="holiday_short">Ändrade dagar vid röda dagar läggs in för hand och kan vara fel. Kontrollera ale.se inför helger.</string>
+
+    <string name="about">Om</string>
+    <string name="about_title">Om appen</string>
+    <string name="about_text">Detta är en inofficiell app med öppen källkod. Den är inte utvecklad av eller kopplad till Ale kommun. Hämtningsdagarna kommer från Ale kommuns öppna tömningskalender.</string>
+    <string name="about_privacy">Ingen data samlas in. Appen kontaktar bara edp.ale.se och GitHub (för uppdateringar av helgdagar).</string>
+    <string name="about_holidays">Ändrade hämtdagar vid röda dagar läggs in för hand av oss som underhåller appen och kan saknas eller vara fel. Kontrollera alltid själv på ale.se inför helger.</string>
+    <string name="source_code">Källkod på GitHub</string>
+    <string name="language">Språk</string>
+    <string name="lang_system">System</string>
+    <string name="lang_sv" translatable="false">Svenska</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="close">Stäng</string>
+
+    <!-- Notifications (wired in PickupWorker) -->
+    <string name="notif_channel_name">Påminnelse om sophämtning</string>
+    <string name="notif_tomorrow">Imorgon hämtas: %1$s</string>
+    <string name="notif_moved_hint">Flyttad p.g.a. helgdag – låt kärlet stå kvar tills det tömts.</string>
+    <string name="notif_unverified_holiday">Helgvecka – hämtdagen kan ändras. Kontrollera på ale.se.</string>
+    <string name="notif_nothing_tomorrow">Inget hämtas imorgon</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme only (startup background); Compose draws the rest. -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="ic_launcher_background">#006A32</color>
+</resources>
