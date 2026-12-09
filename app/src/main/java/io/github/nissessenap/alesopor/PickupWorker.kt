@@ -12,9 +12,11 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,58 +34,94 @@ object Api {
 
     // Apostrophes give HTTP 500 on the server, so strip them.
     suspend fun search(q: String) = parseBuildings(
-        http("SearchAdress", JSONObject().put("searchText", q.replace("'", "")).toString())
+        http(BASE + "SearchAdress", JSONObject().put("searchText", q.replace("'", "")).toString())
     )
 
-    suspend fun schedule(address: String): List<Bin> {
+    /** Pass [moves] from [loadMoves] to get holiday-shifted dates. An empty list means the address is gone. */
+    suspend fun schedule(address: String, moves: Map<LocalDate, LocalDate> = emptyMap()): List<Bin> {
         val id = buildingId(address) ?: throw IOException("Inget ID i adressen")
-        return parseBins(http("GetWastePickupSchedule?address=" + URLEncoder.encode("($id)", "UTF-8")))
-    }
-
-    private suspend fun http(path: String, postBody: String? = null): String = withContext(Dispatchers.IO) {
-        val c = URL(BASE + path).openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = 15_000
-            c.readTimeout = 15_000
-            if (postBody != null) {
-                c.requestMethod = "POST"
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                c.outputStream.use { it.write(postBody.toByteArray()) }
-            }
-            // Errors come back as HTTP 500 + an HTML "Runtime Error" page, never JSON.
-            if (c.responseCode != 200 || c.contentType?.contains("json") != true) {
-                throw IOException("HTTP ${c.responseCode} ${c.contentType}")
-            }
-            c.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            c.disconnect()
-        }
+        return parseBins(http(BASE + "GetWastePickupSchedule?address=" + URLEncoder.encode("($id)", "UTF-8")), moves)
     }
 }
 
-/** Enqueue the next daily check. REPLACE from the app; APPEND_OR_REPLACE from inside the worker so it doesn't cancel itself. */
-fun scheduleDaily(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
-    val delay = delayUntil(ZonedDateTime.now(), notifyTime(ctx))
+/** Ale's errors come back as HTTP 500 + an HTML "Runtime Error" page, never JSON, hence [requireJson]. */
+private suspend fun http(url: String, postBody: String? = null, requireJson: Boolean = true): String = withContext(Dispatchers.IO) {
+    val c = URL(url).openConnection() as HttpURLConnection
+    try {
+        c.connectTimeout = 15_000
+        c.readTimeout = 15_000
+        if (postBody != null) {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.outputStream.use { it.write(postBody.toByteArray()) }
+        }
+        if (c.responseCode != 200 || (requireJson && c.contentType?.contains("json") != true)) {
+            throw IOException("HTTP ${c.responseCode} ${c.contentType}")
+        }
+        c.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        c.disconnect()
+    }
+}
+
+private const val HOLIDAYS_URL = "https://raw.githubusercontent.com/NissesSenap/ale-sophamtning/main/app/src/main/assets/holidays.json"
+
+/**
+ * Holiday moves: fetch the remote copy (cached in filesDir on success), merged with the bundled asset.
+ * Never throws: a failed fetch falls back to cache, then the bundled asset.
+ */
+suspend fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> = withContext(Dispatchers.IO) {
+    val cache = File(ctx.filesDir, "holidays.json")
+    try {
+        val text = http(HOLIDAYS_URL, requireJson = false) // raw.githubusercontent serves text/plain
+        parseHolidays(text) // validate before caching
+        val tmp = File(ctx.filesDir, "holidays.json.tmp")
+        tmp.writeText(text)
+        tmp.renameTo(cache)
+    } catch (_: Exception) { // ponytail: repo is private for now, so this 404s; that's expected
+    }
+    val bundled = runCatching { parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() }) }.getOrNull()
+    val cached = runCatching { parseHolidays(cache.readText()) }.getOrNull()
+    mergeHolidays(bundled, cached)
+}
+
+private const val KEY_DATE = "remindDate"
+
+/**
+ * Enqueue the next daily check. REPLACE from the app; APPEND_OR_REPLACE from inside the worker so it doesn't
+ * cancel itself. The evening it is for travels as input data, so a delayed run or retry checks the right day.
+ */
+fun scheduleDaily(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE, after: LocalDate? = null) {
+    val (date, delay) = nextRun(ZonedDateTime.now(STOCKHOLM), notifyTime(ctx), after)
     val req = OneTimeWorkRequestBuilder<PickupWorker>()
         .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
+        .setInputData(workDataOf(KEY_DATE to date.toString()))
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .build()
     WorkManager.getInstance(ctx).enqueueUniqueWork("daily", policy, req)
 }
 
-/** Fetch and notify if something is due tomorrow. With force=true always posts (for "Testa notis nu"). Returns false on fetch error. */
-suspend fun check(ctx: Context, force: Boolean): Boolean {
-    val address = prefs(ctx).getString("address", null) ?: return true
+/**
+ * Fetch and notify about pickups the day after [remindDate]. With force=true always posts (for "Testa notis nu").
+ * Returns null on fetch error, else the [Outcome] (AddressNotFound when the saved address has no bins).
+ */
+suspend fun check(ctx: Context, force: Boolean, remindDate: LocalDate = LocalDate.now(STOCKHOLM)): Outcome? {
+    val address = prefs(ctx).getString("address", null) ?: return Outcome.NothingDue
     val bins = try {
-        Api.schedule(address)
+        Api.schedule(address, loadMoves(ctx))
     } catch (e: Exception) {
         if (force) notify(ctx, "Kunde inte hämta schemat: ${e.message}")
-        return false
+        return null
     }
-    val text = dueTomorrowText(bins, LocalDate.now())
-    if (text != null) notify(ctx, text) else if (force) notify(ctx, "Inget hämtas imorgon")
-    return true
+    val outcome = reminderFor(bins, remindDate, ZonedDateTime.now(STOCKHOLM))
+    when (outcome) {
+        is Outcome.Due -> notify(ctx, reminderText(outcome.reminder))
+        // ponytail: nags every evening until the user searches again; better than silently never reminding.
+        Outcome.AddressNotFound -> notify(ctx, "Adressen hittades inte – sök upp den igen i appen")
+        Outcome.NothingDue, Outcome.TooLate -> if (force) notify(ctx, "Inget hämtas imorgon")
+    }
+    return outcome
 }
 
 fun notify(ctx: Context, text: String) {
@@ -104,8 +142,10 @@ fun notify(ctx: Context, text: String) {
 
 class PickupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        if (!check(applicationContext, force = false) && runAttemptCount < 3) return Result.retry()
-        scheduleDaily(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        // Work enqueued by the PoC has no date: fall back to today.
+        val date = inputData.getString(KEY_DATE)?.let(LocalDate::parse) ?: LocalDate.now(STOCKHOLM)
+        if (check(applicationContext, force = false, date) == null && runAttemptCount < 3) return Result.retry()
+        scheduleDaily(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE, after = date)
         return Result.success()
     }
 }
