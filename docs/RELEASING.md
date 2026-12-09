@@ -68,7 +68,51 @@ apksigner verify --print-certs ale-sophamtning-v0.2.apk   # from Android SDK bui
 The `certificate SHA-256 digest` must match the one published in the README/release notes. The attestation
 proves the APK was built and signed by this repo's `release.yml` at that tag.
 
-## Google Play
+## Holiday data signing
+
+The app fetches holiday moves (at most once a day) from the fixed GitHub release `holidays`:
+`https://github.com/NissesSenap/ale-sophamtning/releases/download/holidays/holidays.json` and `holidays.json.sig`.
+It verifies the signature over the exact bytes with the public key compiled into the app
+([app/src/main/assets/holidays.pub.pem](../app/src/main/assets/holidays.pub.pem)) **before** parsing, and
+rejects the download (keeping the old cache) if the signature is invalid, the file is older (`updated`) than
+the bundled or cached data, or it doesn't parse. The cache is re-verified on every load. Anyone who can write
+to the release (or to GitHub's CDN) can at most stop updates, not inject dates.
+
+Pushing a change to `app/src/main/assets/holidays.json` on `main` (or *Run workflow*) runs
+[holidays-publish.yml](../.github/workflows/holidays-publish.yml): environment `holidays` (branch `main` only,
+you approve it) holds `HOLIDAYS_SIGNING_KEY`. It checks out only `holidays.json` and `holidays.pub.pem`,
+signs with `openssl dgst -sha256 -sign` (ECDSA P-256, DER), verifies with the committed public key, shreds the
+key and uploads both files to the release `holidays` (created with `--latest=false`, so it never shadows an
+app release). This is the only job that writes that release. The `holidays` tag is deliberately outside the
+`v*` tag ruleset so the workflow can create it.
+
+Until the real key exists, `holidays.pub.pem` is a **placeholder**: the app rejects every download (only the
+bundled `holidays.json` is used) and the workflow fails at *Verify*.
+
+### One-time: the signing key
+
+```sh
+mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ~/.android-keys/holidays-signing.pem
+chmod 600 ~/.android-keys/holidays-signing.pem
+
+# Public key into the app (replaces the placeholder), from the repo root:
+openssl pkey -in ~/.android-keys/holidays-signing.pem -pubout -out app/src/main/assets/holidays.pub.pem
+./gradlew testDebugUnitTest   # checks the committed key parses as P-256
+
+# Private key into the environment secret (scripts/harden-repo.sh creates the environment):
+gh secret set HOLIDAYS_SIGNING_KEY --env holidays -R NissesSenap/ale-sophamtning < ~/.android-keys/holidays-signing.pem
+```
+
+**Back it up**: put `holidays-signing.pem` in your password manager. Then commit `holidays.pub.pem` through a
+PR. Users get remote holiday data once they run an app release that contains it. After merging, run
+*Actions → Publish signed holidays → Run workflow* and approve `holidays`.
+
+### Rotation
+
+The public key is compiled into the app, so a new key needs an **app release** with the new
+`holidays.pub.pem`. Until users update, their app rejects data signed with the new key and uses its bundled
+and cached data. If the key leaked, rotate anyway: an attacker would still need write access to the release.
 
 If the app goes to Play, enroll in Play App Signing: Google holds the app signing key and this key becomes
 the **upload key**. A lost or leaked upload key can then be reset through Play Console support. Play installs

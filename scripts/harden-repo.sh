@@ -126,6 +126,24 @@ else
     -f name='v*' -f type=tag >/dev/null || warn "deployment tag policy 'v*' refused (plan/visibility)"
 fi
 
+say "Environment 'holidays' (branch main only, owner must approve; holds HOLIDAYS_SIGNING_KEY)"
+# Same body as 'release': owner reviewer, custom deployment policies. Used by holidays-publish.yml, the only
+# job that writes the 'holidays' release. That tag is deliberately outside the v* tag ruleset, so the workflow
+# can create the release; what matters is the signature, which only this environment can produce.
+if ! api -X PUT "repos/$REPO/environments/holidays" --input - <<<"$ENV_BODY" >/dev/null; then
+  warn "environment 'holidays' with required reviewer refused (needs a public repo on Free/Pro/Team)"
+  echo "retrying without reviewers / branch policy (creates the bare environment)"
+  api -X PUT "repos/$REPO/environments/holidays" >/dev/null || warn "could not create environment 'holidays'"
+fi
+if api "repos/$REPO/environments/holidays/deployment-branch-policies" \
+     --jq '.branch_policies[] | select(.name == "main" and .type == "branch") | .id' 2>/dev/null | grep -q .; then
+  echo "deployment policy branch 'main' already present"
+else
+  echo "adding deployment policy: branch 'main'"
+  api -X POST "repos/$REPO/environments/holidays/deployment-branch-policies" \
+    -f name=main -f type=branch >/dev/null || warn "deployment branch policy 'main' refused (plan/visibility)"
+fi
+
 # ---------------------------------------------------------------------------------------------------------
 say "Actions: read-only default token, Actions may open PRs (holidays.yml)"
 api -X PUT "repos/$REPO/actions/permissions/workflow" \

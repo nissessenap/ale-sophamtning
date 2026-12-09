@@ -1,9 +1,15 @@
 package io.github.nissessenap.alesopor
 
 import org.json.JSONObject
+import java.security.KeyFactory
+import java.security.PublicKey
+import java.security.Signature
+import java.security.interfaces.ECPublicKey
+import java.security.spec.X509EncodedKeySpec
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.Base64
 import kotlin.math.abs
 import java.time.temporal.TemporalAdjusters.nextOrSame
 import java.time.temporal.TemporalAdjusters.previousOrSame
@@ -19,6 +25,32 @@ fun parseHolidays(json: String): Holidays {
     val m = o.getJSONObject("moves")
     return Holidays(LocalDate.parse(o.getString("updated")), m.keys().asSequence().associate { LocalDate.parse(it) to LocalDate.parse(m.getString(it)) })
 }
+
+/**
+ * The holidays signing key from a PEM `PUBLIC KEY` block (`openssl pkey -pubout`), or null if [pem] isn't an
+ * EC P-256 key. The committed placeholder asset parses to null, so nothing remote is accepted until the real key.
+ */
+fun parsePublicKey(pem: String): PublicKey? = runCatching {
+    val b64 = pem.substringAfter("-----BEGIN PUBLIC KEY-----", "").substringBefore("-----END PUBLIC KEY-----", "")
+    KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getMimeDecoder().decode(b64)))
+}.getOrNull()?.takeIf { it is ECPublicKey && it.params.order.bitLength() == 256 }
+
+/** SHA256withECDSA over the exact bytes; [sig] is DER, as `openssl dgst -sha256 -sign` writes it. */
+fun verifySignature(data: ByteArray, sig: ByteArray, key: PublicKey?): Boolean = key != null && runCatching {
+    Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(data); verify(sig) }
+}.getOrDefault(false)
+
+/** Signed holidays.json bytes (download or cache), verified BEFORE parsing. Null if unsigned, tampered or malformed. */
+fun verifiedHolidays(data: ByteArray?, sig: ByteArray?, key: PublicKey?): Holidays? =
+    if (data == null || sig == null || !verifySignature(data, sig, key)) null
+    else runCatching { parseHolidays(data.toString(Charsets.UTF_8)) }.getOrNull()
+
+/**
+ * A download worth caching: validly signed, parseable, and not older than any [current] source (bundled, cache).
+ * Equal `updated` is accepted (a harmless re-download); older is a replayed old file and rejected.
+ */
+fun acceptDownload(data: ByteArray, sig: ByteArray, key: PublicKey?, vararg current: Holidays?): Holidays? =
+    verifiedHolidays(data, sig, key)?.takeIf { h -> current.all { it == null || h.updated >= it.updated } }
 
 /**
  * Union of all sources; on conflicting dates the most recently `updated` source wins, and on equal `updated` the

@@ -15,7 +15,8 @@ Android app that reminds you the evening before Ale kommun picks up your bins.
 - Swedish and English (follows the system, or pick in *Inställningar/Settings*). Light and dark theme.
 - No tracking, no analytics, no accounts, no backup. Only the `INTERNET`, `POST_NOTIFICATIONS` and
   `RECEIVE_BOOT_COMPLETED` (re-arm the reminder after a restart; no prompt) permissions.
-  The app talks to edp.ale.se (the public tömningskalender, see [docs/API.md](docs/API.md)) and GitHub.
+  The app talks to edp.ale.se (the public tömningskalender, see [docs/API.md](docs/API.md)) and GitHub
+  (the signed holiday data from this repo's `holidays` release, which redirects to githubusercontent.com).
 
 ## Holiday maintenance
 
@@ -37,8 +38,13 @@ Keep keys sorted with 2-space indent and a trailing newline (the scraper writes 
 - `updated`: date of Ale's notice. Bump it on every edit; when sources disagree, the newest `updated` wins.
 - Run `./gradlew testDebugUnitTest` (it parses the file), then commit to `main`.
 
-The app fetches this file from GitHub raw (`main` branch) and caches it, so a fix reaches users
-without a new release. (The fetch only works once the repo is public; until then the bundled copy is used.)
+Merging to `main` runs [holidays-publish.yml](.github/workflows/holidays-publish.yml), which signs the file
+(ECDSA P-256) and uploads it to the GitHub release
+[`holidays`](https://github.com/NissesSenap/ale-sophamtning/releases/tag/holidays) once you approve it. The app
+fetches it from there at most once a day, checks the signature against the public key built into the app,
+and caches it, so a fix reaches users without a new release. Unsigned, tampered or older files are ignored.
+See [docs/RELEASING.md](docs/RELEASING.md#holiday-data-signing). (Until the signing key is set up, only the
+bundled copy is used.)
 
 ### Automatisk helguppdatering
 
