@@ -4,10 +4,14 @@ import android.Manifest
 import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,10 +64,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import androidx.work.ExistingWorkPolicy
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 
 /** [ctx] with the in-app language from prefs applied ("" = follow system). Use it for notification text too. */
 fun localized(ctx: Context): Context {
@@ -80,11 +86,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge() // status bar icons follow light/dark
         super.onCreate(savedInstanceState)
-        scheduleDaily(this, ExistingWorkPolicy.KEEP)
-        if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-                .launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        ensureChannel(this)
+        schedulePeriodicFetch(this)
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) { App() } } }
     }
 }
@@ -94,6 +97,15 @@ fun App() {
     val ctx = LocalContext.current
     var address by remember { mutableStateOf(prefs(ctx).getString("address", null)) }
     var showAbout by rememberSaveable { mutableStateOf(false) } // saveable: survives recreate() on language change
+    // Ask for POST_NOTIFICATIONS when it matters (address picked, test button), then run the action.
+    var afterAsk by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val asker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { afterAsk?.invoke(); afterAsk = null }
+    val askThen = { action: () -> Unit ->
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            afterAsk = action
+            asker.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else action()
+    }
     Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
@@ -105,10 +117,10 @@ fun App() {
                 SearchScreen { picked ->
                     prefs(ctx).edit { putString("address", picked) }
                     address = picked
-                    scheduleDaily(ctx) // REPLACE
+                    askThen {}
                 }
             } else {
-                MainScreen(a) {
+                MainScreen(a, askThen) {
                     prefs(ctx).edit { remove("address") }
                     address = null
                 }
@@ -167,7 +179,7 @@ fun SearchScreen(onPick: (String) -> Unit) {
         error = null
         if (query.trim().length < 3) { hits = emptyList(); return@LaunchedEffect }
         delay(600)
-        hits = try { Api.search(query.trim()) } catch (e: Exception) { error = R.string.search_failed; emptyList() }
+        hits = try { Api.search(query.trim()) } catch (e: CancellationException) { throw e } catch (_: Exception) { error = R.string.search_failed; emptyList() }
     }
     OutlinedTextField(
         value = query, onValueChange = { query = it },
@@ -184,21 +196,49 @@ fun SearchScreen(onPick: (String) -> Unit) {
 }
 
 @Composable
-fun MainScreen(address: String, onChangeAddress: () -> Unit) {
+fun MainScreen(address: String, askThen: (() -> Unit) -> Unit, onChangeAddress: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var bins by remember { mutableStateOf<List<Bin>?>(null) }
+    var bins by remember { mutableStateOf(cachedBins(ctx)) }
     var error by remember { mutableStateOf(false) }
     var time by remember { mutableStateOf(notifyTime(ctx)) }
-    LaunchedEffect(address) {
-        try { bins = Api.schedule(address, loadMoves(ctx)) } catch (e: Exception) { error = true }
+    var blocked by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) { // re-check when coming back from settings or the permission dialog
+        blocked = notificationsBlocked(ctx)
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(address) { // app start / address change: refresh the cache the alarm reads
+        try {
+            error = !fetch(ctx)
+            if (error) fetchSoon(ctx) else bins = cachedBins(ctx)
+        } finally { // also when the user leaves mid-fetch
+            armAlarm(ctx) // after the fetch: a first alarm may fire at once (see nextAlarm); also undoes a force-stop
+        }
+    }
+    if (blocked) {
+        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
+            Column(Modifier.padding(12.dp)) {
+                Text(stringResource(R.string.notif_blocked), color = MaterialTheme.colorScheme.onErrorContainer)
+                TextButton({
+                    ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                }) { Text(stringResource(R.string.notif_open_settings)) }
+            }
+        }
     }
     Text(address, style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onChangeAddress, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
             Text(stringResource(R.string.change_address))
         }
-        Button({ scope.launch { check(ctx, force = true) } }, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
+        Button({
+            askThen {
+                scope.launch { // fresh data, then always post something
+                    val ok = fetch(ctx)
+                    if (ok) bins = cachedBins(ctx)
+                    deliver(ctx, LocalDate.now(STOCKHOLM), force = true, fetchFailed = !ok)
+                }
+            }
+        }, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
             Text(stringResource(R.string.test_notification))
         }
     }
@@ -207,7 +247,8 @@ fun MainScreen(address: String, onChangeAddress: () -> Unit) {
             TimePickerDialog(ctx, { _, h, m ->
                 prefs(ctx).edit { putInt("hour", h); putInt("minute", m) }
                 time = notifyTime(ctx)
-                scheduleDaily(ctx)
+                armAlarm(ctx)
+                fetchSoon(ctx)
             }, time.hour, time.minute, true).show()
         },
         shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp),

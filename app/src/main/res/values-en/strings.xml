@@ -33,4 +33,7 @@
     <string name="notif_moved_hint">Moved due to a public holiday – leave the bin out until it has been emptied.</string>
     <string name="notif_unverified_holiday">Holiday week – the pickup day may change. Check ale.se.</string>
     <string name="notif_nothing_tomorrow">Nothing is collected tomorrow</string>
+    <string name="notif_check_failed">Could not check the schedule – look at ale.se</string>
+    <string name="notif_blocked">Notifications are turned off. You will not get any pickup reminders.</string>
+    <string name="notif_open_settings">Turn on notifications</string>
 </resources>
