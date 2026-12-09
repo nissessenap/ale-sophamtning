@@ -13,6 +13,15 @@ android {
         versionCode = 1
         versionName = "0.1"
     }
+    buildTypes {
+        // No signingConfig: assembleRelease emits an unsigned APK. CI signs it in a separate job
+        // (.github/workflows/release.yml) so the build never sees the key.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures { compose = true }
     bundle { language { enableSplit = false } } // in-app language picker needs all locales in the APK
 }
