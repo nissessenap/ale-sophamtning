@@ -81,11 +81,12 @@ With several devices attached, add `-s <serial>`. On the emulator: `emulator -av
 ## Releases and security
 
 Releases are automated with release-please: merging its release PR tags the version and publishes a signed
-APK on GitHub Releases, with no approval click. See [docs/RELEASING.md](docs/RELEASING.md) for details and
-how to verify one. Repo settings live in
+APK on GitHub Releases, with no approval click. APKs use hybrid post-quantum signing (APK Signature Scheme
+v3.2: RSA for Android 16 and older, RSA + ML-DSA for Android 17+). See [docs/RELEASING.md](docs/RELEASING.md)
+for details and how to verify one. Repo settings live in
 [scripts/harden-repo.sh](scripts/harden-repo.sh). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-APK signing certificate SHA-256:
+APK signing certificate SHA-256 (K0):
 
 ```
 8F:57:C6:5E:62:0E:1D:27:01:AA:E2:0A:5C:EE:99:DB:45:06:3E:7C:5B:63:97:C6:B4:EF:73:34:9E:7D:C9:BD
