@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="disclaimer_short">Unofficial app – not affiliated with Ale kommun</string>
+    <string name="search_label">Search your address, e.g. Ale Torg 7</string>
+    <string name="search_failed">Search failed</string>
+    <string name="schedule_failed">Could not load the schedule</string>
+    <string name="address_not_found">Address not found</string>
+    <string name="change_address">Change address</string>
+    <string name="test_notification">Test notification</string>
+    <string name="notify_time">Notify the evening before at %1$s</string>
+    <string name="no_pickups">No pickups found for this address.</string>
+    <string name="next_pickup">Next pickup: %1$s</string>
+    <string name="next_pickup_moved">Next pickup: %1$s (moved, public holiday)</string>
+    <string name="holiday_short">Holiday changes are entered by hand and may be wrong. Check ale.se before holidays.</string>
+
+    <string name="about">About</string>
+    <string name="about_title">About the app</string>
+    <string name="about_text">This is an unofficial open-source app. It is not developed by or affiliated with Ale kommun. Pickup dates come from Ale kommun\'s public waste collection calendar (tömningskalender).</string>
+    <string name="about_privacy">No data is collected. The app only contacts edp.ale.se and GitHub (for holiday updates).</string>
+    <string name="about_holidays">Changed pickup days around public holidays are entered by hand by the people who maintain the app and may be missing or wrong. Always check ale.se yourself before holidays.</string>
+    <string name="source_code">Source code on GitHub</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System</string>
+    <string name="close">Close</string>
+
+    <string name="notif_channel_name">Bin pickup reminder</string>
+    <string name="notif_tomorrow">Tomorrow\'s pickup: %1$s</string>
+    <string name="notif_moved_hint">Moved due to a public holiday – leave the bin out until it has been emptied.</string>
+    <string name="notif_unverified_holiday">Holiday week – the pickup day may change. Check ale.se.</string>
+    <string name="notif_nothing_tomorrow">Nothing is collected tomorrow</string>
+</resources>

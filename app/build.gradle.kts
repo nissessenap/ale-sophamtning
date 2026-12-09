@@ -14,6 +14,7 @@ android {
         versionName = "0.1"
     }
     buildFeatures { compose = true }
+    bundle { language { enableSplit = false } } // in-app language picker needs all locales in the APK
 }
 
 dependencies {
