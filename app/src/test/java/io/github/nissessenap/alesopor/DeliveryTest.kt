@@ -92,4 +92,18 @@ class DeliveryTest {
         assertEquals(true, isStale(now.minusSeconds(49 * 3600), now))
         assertEquals(true, isStale(null, now))
     }
+
+    @Test fun dailyFetchWindowEndsThreeHoursBeforeReminder() {
+        // WorkManager's first run is at enqueue + delay + 22h (24h period, 2h flex); for 19:00 it should land at 14:00.
+        fun firstRun(now: ZonedDateTime, time: LocalTime = seven) = now.plus(dailyFetchDelay(now, time)).plusHours(22)
+        assertEquals(at("2026-12-10", 14), firstRun(at("2026-12-09", 12)))
+        assertEquals(at("2026-12-10", 14), firstRun(at("2026-12-09", 16)))
+        assertEquals(at("2026-12-11", 14), firstRun(at("2026-12-09", 16, 1)))
+        // Reminder at 03:00: window opens 22:00 the evening before.
+        assertEquals(at("2026-12-10", 22), firstRun(at("2026-12-09", 12), LocalTime.of(3, 0)))
+        // Phone in New York: Stockholm time decides.
+        assertEquals(at("2026-12-10", 14), firstRun(at("2026-12-09", 12).withZoneSameInstant(ZoneId.of("America/New_York"))).withZoneSameInstant(sthlm))
+        // Fall back (2026-10-25 has 25h): still 14:00 local.
+        assertEquals(at("2026-10-25", 14), firstRun(at("2026-10-24", 12)))
+    }
 }

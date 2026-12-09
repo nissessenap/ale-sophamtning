@@ -248,6 +248,7 @@ fun MainScreen(address: String, askThen: (() -> Unit) -> Unit, onChangeAddress: 
                 prefs(ctx).edit { putInt("hour", h); putInt("minute", m) }
                 time = notifyTime(ctx)
                 armAlarm(ctx)
+                schedulePeriodicFetch(ctx, timeChanged = true)
                 fetchSoon(ctx)
             }, time.hour, time.minute, true).show()
         },

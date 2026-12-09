@@ -29,6 +29,7 @@ import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -142,15 +143,20 @@ fun cachedBins(ctx: Context, from: LocalDate = LocalDate.now(STOCKHOLM)): List<B
 private fun online() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 /**
- * Keep the cache fresh with a periodic fetch (KEEP, so app starts don't reset it).
- * ponytail: every 6h instead of a job timed before the reminder; it's one tiny request, and Doze delays both.
+ * Keep the cache fresh with one fetch a day, a few hours before the reminder ([dailyFetchDelay]).
+ * KEEP on app start so it isn't reset; [timeChanged] re-enqueues it for the new reminder time.
  */
-fun schedulePeriodicFetch(ctx: Context) {
-    val req = PeriodicWorkRequestBuilder<PickupWorker>(6, TimeUnit.HOURS)
+fun schedulePeriodicFetch(ctx: Context, timeChanged: Boolean = false) {
+    val delay = dailyFetchDelay(ZonedDateTime.now(STOCKHOLM), notifyTime(ctx))
+    val req = PeriodicWorkRequestBuilder<PickupWorker>(24, TimeUnit.HOURS, FETCH_FLEX.toMinutes(), TimeUnit.MINUTES)
+        .setInitialDelay(delay.toMinutes(), TimeUnit.MINUTES)
         .setConstraints(online())
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
         .build()
-    WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("fetch", ExistingPeriodicWorkPolicy.KEEP, req)
+    val wm = WorkManager.getInstance(ctx)
+    wm.cancelUniqueWork("fetch") // the old every-6h job
+    // UPDATE would keep the old enqueue time (and so the old window); a new time needs a fresh schedule.
+    wm.enqueueUniquePeriodicWork("dailyFetch", if (timeChanged) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, req)
 }
 
 /** One extra fetch as soon as there is network: after a failed fetch in the app, or a stale cache at reminder time. */

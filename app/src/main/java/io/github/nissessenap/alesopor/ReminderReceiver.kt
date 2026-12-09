@@ -33,6 +33,22 @@ fun nextAlarm(now: ZonedDateTime, time: LocalTime, last: LocalDate?): Pair<Local
     return date to if (at.isAfter(now)) at else now
 }
 
+/** The daily fetch may run in a [FETCH_FLEX] window that closes [FETCH_LEAD] before the reminder (14:00–16:00 for 19:00). */
+val FETCH_FLEX: Duration = Duration.ofHours(2)
+private val FETCH_LEAD = Duration.ofHours(3)
+
+/**
+ * Initial delay for the 24h periodic fetch. WorkManager runs a flex periodic job's first time at
+ * enqueue + delay + (24h - flex), so this lines that up with the next window opening in Stockholm.
+ */
+fun dailyFetchDelay(now: ZonedDateTime, time: LocalTime): Duration {
+    val earliest = now.plus(Duration.ofHours(24).minus(FETCH_FLEX))
+    val opens = time.minus(FETCH_LEAD).minus(FETCH_FLEX)
+    val day = earliest.withZoneSameInstant(STOCKHOLM).toLocalDate()
+    val start = ZonedDateTime.of(day, opens, STOCKHOLM).let { if (it.isBefore(earliest)) ZonedDateTime.of(day.plusDays(1), opens, STOCKHOLM) else it }
+    return Duration.between(earliest, start)
+}
+
 /** Cache older than this: kick a fetch from the alarm. */
 fun needsRefetch(fetchedAt: Instant?, now: Instant) = fetchedAt == null || Duration.between(fetchedAt, now) > Duration.ofHours(20)
 
