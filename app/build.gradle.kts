@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val appVersion = "0.1.0" // x-release-please-version
+// Derived so a release can't forget to bump it: 1.2.3 -> 10203.
+val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor < 100 && patch < 100) { "minor and patch must be < 100: $appVersion" }
+    major * 10000 + minor * 100 + patch
+}
+
 android {
     namespace = "io.github.nissessenap.alesopor"
     compileSdk = 36
@@ -10,8 +17,8 @@ android {
         applicationId = "io.github.nissessenap.alesopor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
     }
     buildTypes {
         // No signingConfig: assembleRelease emits an unsigned APK. CI signs it in a separate job
