@@ -73,9 +73,9 @@ doc recommends for the first rotation.
 
 ```sh
 BT=$ANDROID_HOME/build-tools/37.0.0
-read -rs -p 'K0 password: '    K0_PASS;  echo
-read -rs -p 'C_K1 password: '  CK1_PASS; echo
-read -rs -p 'PQ_K1 password: ' PQ_PASS;  echo
+printf 'K0 password: ';    read -rs K0_PASS;  echo
+printf 'C_K1 password: ';  read -rs CK1_PASS; echo
+printf 'PQ_K1 password: '; read -rs PQ_PASS;  echo
 export K0_PASS CK1_PASS PQ_PASS
 
 "$BT/apksigner" rotate --out lineage-classical.bin \
