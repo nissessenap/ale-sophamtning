@@ -88,7 +88,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ensureChannel(this)
         schedulePeriodicFetch(this)
-        armAlarm(this) // also covers a force-stop, which clears alarms
         setContent { AppTheme { Surface(Modifier.fillMaxSize()) { App() } } }
     }
 }
@@ -118,7 +117,6 @@ fun App() {
                 SearchScreen { picked ->
                     prefs(ctx).edit { putString("address", picked) }
                     address = picked
-                    armAlarm(ctx) // MainScreen fetches the new schedule
                     askThen {}
                 }
             } else {
@@ -210,8 +208,12 @@ fun MainScreen(address: String, askThen: (() -> Unit) -> Unit, onChangeAddress: 
         onPauseOrDispose {}
     }
     LaunchedEffect(address) { // app start / address change: refresh the cache the alarm reads
-        error = !fetch(ctx)
-        if (error) fetchSoon(ctx) else bins = cachedBins(ctx)
+        try {
+            error = !fetch(ctx)
+            if (error) fetchSoon(ctx) else bins = cachedBins(ctx)
+        } finally { // also when the user leaves mid-fetch
+            armAlarm(ctx) // after the fetch: a first alarm may fire at once (see nextAlarm); also undoes a force-stop
+        }
     }
     if (blocked) {
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {

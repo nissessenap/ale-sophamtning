@@ -133,10 +133,10 @@ fun fetchedAt(ctx: Context): Instant? = prefs(ctx).run {
     else Instant.ofEpochMilli(getLong("fetchedAt", 0))
 }
 
-/** The cached schedule for the saved address, holiday-shifted; null if there is none. */
-fun cachedBins(ctx: Context): List<Bin>? {
+/** The cached schedule for the saved address, holiday-shifted and projected from [from]; null if there is none. */
+fun cachedBins(ctx: Context, from: LocalDate = LocalDate.now(STOCKHOLM)): List<Bin>? {
     if (fetchedAt(ctx) == null) return null
-    return runCatching { parseBins(File(ctx.filesDir, "schedule.json").readText(), loadMoves(ctx)) }.getOrNull()
+    return runCatching { parseBins(File(ctx.filesDir, "schedule.json").readText(), loadMoves(ctx), from) }.getOrNull()
 }
 
 private fun online() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

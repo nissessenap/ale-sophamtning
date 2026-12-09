@@ -18,13 +18,14 @@ import java.time.ZonedDateTime
 /**
  * The evening the next alarm is for, and when to fire it. [last] is the last evening already handled.
  * A missed evening (phone off at reminder time) fires immediately, once; [reminderFor] then decides whether
- * it's too late. Never two alarms for one evening, even when the time is moved later.
+ * it's too late. Never two alarms for one evening, even when the time is moved later. Nothing handled yet
+ * ([last] null) counts as a missed evening, so setting up at 20:30 still reminds about tomorrow.
  */
 fun nextAlarm(now: ZonedDateTime, time: LocalTime, last: LocalDate?): Pair<LocalDate, ZonedDateTime> {
     val local = now.withZoneSameInstant(STOCKHOLM)
     val fresh = if (local.toLocalTime() < time) local.toLocalDate() else local.toLocalDate().plusDays(1)
     val date = when {
-        last == null -> fresh
+        last == null -> fresh.minusDays(1)
         last >= fresh -> fresh.plusDays(1)
         else -> maxOf(last.plusDays(1), fresh.minusDays(1))
     }
@@ -45,7 +46,7 @@ fun isStale(fetchedAt: Instant?, now: Instant) = fetchedAt == null || Duration.b
 fun reminderMessage(outcome: Outcome?, stale: Boolean, force: Boolean, str: (id: Int, arg: String) -> String): String? {
     val failed = str(R.string.notif_check_failed, "")
     return when (outcome) {
-        is Outcome.Due -> reminderText(outcome.reminder, str) + if (stale) " $failed" else ""
+        is Outcome.Due -> reminderText(outcome.reminder, str) + if (stale) "\n$failed" else ""
         // ponytail: nags every evening until the user searches again; better than silently never reminding.
         Outcome.AddressNotFound -> str(R.string.address_not_found, "")
         null, Outcome.NothingDue, Outcome.TooLate -> when {
@@ -60,7 +61,7 @@ fun reminderMessage(outcome: Outcome?, stale: Boolean, force: Boolean, str: (id:
 fun deliver(ctx: Context, remindDate: LocalDate, force: Boolean, fetchFailed: Boolean = false) {
     val now = ZonedDateTime.now(STOCKHOLM)
     val fetchedAt = fetchedAt(ctx)
-    val outcome = cachedBins(ctx)?.let { reminderFor(it, remindDate, now) }
+    val outcome = cachedBins(ctx, from = remindDate.plusDays(1))?.let { reminderFor(it, remindDate, now) }
     val res = localized(ctx) // in-app language, not only the system one
     reminderMessage(outcome, fetchFailed || isStale(fetchedAt, now.toInstant()), force) { id, arg -> res.getString(id, arg) }
         ?.let { notify(ctx, it) }

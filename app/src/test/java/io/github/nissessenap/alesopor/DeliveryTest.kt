@@ -14,9 +14,14 @@ class DeliveryTest {
     private fun d(s: String) = LocalDate.parse(s)
     private fun at(date: String, h: Int, m: Int = 0) = ZonedDateTime.of(d(date), LocalTime.of(h, m), sthlm)
 
-    @Test fun firstAlarmIsNextEvening() {
-        assertEquals(d("2026-12-09") to at("2026-12-09", 19), nextAlarm(at("2026-12-09", 15), seven, null))
-        assertEquals(d("2026-12-10") to at("2026-12-10", 19), nextAlarm(at("2026-12-09", 19), seven, null))
+    @Test fun firstAlarmCoversTonight() {
+        // Set up at 20:30: tonight's reminder is still due, so fire now.
+        val late = at("2026-12-09", 20, 30)
+        assertEquals(d("2026-12-09") to late, nextAlarm(late, seven, null))
+        // Set up at 15:00: last night's evening is checked now (TooLate, silent), then 19:00 tonight.
+        val early = at("2026-12-09", 15)
+        assertEquals(d("2026-12-08") to early, nextAlarm(early, seven, null))
+        assertEquals(d("2026-12-09") to at("2026-12-09", 19), nextAlarm(early, seven, d("2026-12-08")))
     }
 
     @Test fun afterDeliveryArmsTomorrow() {
@@ -44,7 +49,7 @@ class DeliveryTest {
     }
 
     @Test fun alarmIsSwedishTimeAcrossDst() {
-        val (date, at) = nextAlarm(ZonedDateTime.of(d("2027-03-27"), LocalTime.of(20, 0), ZoneId.of("UTC")), seven, null)
+        val (date, at) = nextAlarm(ZonedDateTime.of(d("2027-03-27"), LocalTime.of(20, 0), ZoneId.of("UTC")), seven, d("2027-03-27"))
         assertEquals(d("2027-03-28"), date)
         assertEquals(ZonedDateTime.of(d("2027-03-28"), seven, sthlm).toInstant(), at.toInstant())
     }
@@ -56,7 +61,7 @@ class DeliveryTest {
         R.string.address_not_found -> "gone"
         else -> "other"
     } }
-    private val due = Outcome.Due(Reminder(listOf("Glas"), false, false))
+    private val due = Outcome.Due(Reminder(listOf("Glas"), emptyList(), false))
 
     @Test fun evening() {
         assertEquals("tomorrow(Glas)", reminderMessage(due, stale = false, force = false, str))
@@ -69,7 +74,7 @@ class DeliveryTest {
         assertEquals("failed", reminderMessage(null, stale = true, force = false, str))
         assertEquals("failed", reminderMessage(Outcome.NothingDue, stale = true, force = false, str))
         // Old data still says tomorrow: remind, and warn.
-        assertEquals("tomorrow(Glas) failed", reminderMessage(due, stale = true, force = false, str))
+        assertEquals("tomorrow(Glas)\nfailed", reminderMessage(due, stale = true, force = false, str))
     }
 
     @Test fun testButtonAlwaysPosts() {
