@@ -5,9 +5,8 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
 a release PR from the [Conventional Commits](https://www.conventionalcommits.org/) since the last release:
 the next version in `app/build.gradle.kts` (`appVersion`) and `.release-please-manifest.json`, plus a
 `CHANGELOG.md` entry. `versionCode` is derived from it (`major*10000 + minor*100 + patch`, so `0.2.0` is
-`200`); minor and patch must stay below 100. Merging the PR creates the `v*` tag and GitHub release, then
-dispatches [release.yml](../.github/workflows/release.yml) on that tag (a tag pushed with `GITHUB_TOKEN`
-fires no `push` workflow). release.yml also runs on any `v*` tag push:
+`200`); minor and patch must stay below 100. Merging the PR creates the `v*` tag and GitHub release, whose
+tag push runs [release.yml](../.github/workflows/release.yml) (also runnable by hand on a `v*` tag):
 
 1. `build` – no secrets, read-only token: tests + `./gradlew assembleRelease` (unsigned, R8-minified APK).
 2. `sign-release` – environment `release` (tags `v*` only, no approval): zipalign + `apksigner` from the
@@ -16,11 +15,11 @@ fires no `push` workflow). release.yml also runs on any `v*` tag push:
    code, so a malicious Gradle plugin or dependency in `build` never sees the key.
 
 There is no approval click. The `v*` tag ruleset blocks updating and deleting tags (admins excepted) but not
-creating them: GitHub Actions can't be a bypass actor on a user-owned repo. Trade-off: any workflow with
-`contents: write` can create a release tag, in exchange for no PAT or GitHub App for release-please.
+creating them, so release-please can. Trade-off: any workflow with `contents: write` can create a release
+tag.
 
-The release PR is opened with `GITHUB_TOKEN`, so `pull_request` checks don't run on it;
-release-please.yml dispatches `test.yml` and `lint-workflows.yml` on its branch instead.
+release-please and the [holidays bot](../.github/workflows/holidays.yml) use a GitHub App token (environment
+`bot`), since PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows.
 
 > **Needs a public repo.** On GitHub Free/Pro/Team, artifact attestations and the free tier of
 > `step-security/harden-runner` are public-repo only (Free also lacks environment secrets for private repos). While private the attestation step is skipped, and harden-runner provides no

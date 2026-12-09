@@ -1,9 +1,5 @@
 name: Release Please
 
-# Needs repo setting: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
-# The PR, tag and release are made with GITHUB_TOKEN, which fires no pull_request or push workflows,
-# so this job dispatches the release build and the PR's required checks itself.
-
 on:
   push:
     branches: [main]
@@ -18,11 +14,8 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
-      pull-requests: write
-      issues: write
-      actions: write
+    environment: bot
+    permissions: {}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -31,23 +24,16 @@ jobs:
             github.com:443
             api.github.com:443
 
-      - id: rp
-        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
 
-      - name: Build and publish the release
-        if: steps.rp.outputs.release_created == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.rp.outputs.tag_name }}
-        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
-
-      - name: Run required checks on the release PR
-        if: steps.rp.outputs.prs_created == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ steps.rp.outputs.pr }}
-        run: |
-          BRANCH="$(jq -r '.headBranchName // empty' <<<"${PR:-null}")"
-          [ -n "$BRANCH" ] || exit 0
-          gh workflow run test.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
-          gh workflow run lint-workflows.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
