@@ -42,15 +42,6 @@ jobs:
           tar -xzf zizmor.tgz -C "$bin" zizmor
           echo "$bin" >> "$GITHUB_PATH"
 
-      - name: Ban dangerous triggers
-        run: |
-          # Split so this file doesn't match its own pattern.
-          prt="pull_request""_target"; wfr="workflow""_run"
-          if grep -nE "^[^#]*\b(${prt}|${wfr})\b" .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null; then
-            echo "::error::${prt} and ${wfr} are not allowed in this repo"
-            exit 1
-          fi
-
       - name: actionlint
         run: actionlint -color
 

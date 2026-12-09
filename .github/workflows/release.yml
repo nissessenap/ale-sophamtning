@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 15
     environment: release
     permissions:
-      contents: write # gh release create/upload/edit
+      contents: write # gh release upload/edit
       id-token: write # attestation signing (Sigstore OIDC)
       attestations: write # store the attestation
     env:
@@ -124,9 +124,7 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/upload.p12" ]; then shred -u "$RUNNER_TEMP/upload.p12"; fi
 
-      # Attestations need a public repo (or GitHub Enterprise Cloud); skipped while private.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        if: ${{ !github.event.repository.private }}
         with:
           subject-path: ${{ env.APK }}
 
@@ -143,15 +141,9 @@ jobs:
           Verify: see [docs/RELEASING.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/RELEASING.md#verifying-a-release).
           EOF
           # release-please creates the release (with its changelog) together with the tag.
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$APK" "$APK.sha256"
-            BODY="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
-            if ! grep -qF "$CERT_SHA256" <<<"$BODY"; then
-              printf '%s\n\n' "$BODY" | cat - "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/body.md"
-              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/body.md"
-            fi
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --title "$TAG" --generate-notes --notes-file "$RUNNER_TEMP/notes.md" \
-              "$APK" "$APK.sha256"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$APK" "$APK.sha256"
+          BODY="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          if ! grep -qF "$CERT_SHA256" <<<"$BODY"; then
+            printf '%s\n\n' "$BODY" | cat - "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/body.md"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/body.md"
           fi

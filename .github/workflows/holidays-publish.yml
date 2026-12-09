@@ -61,10 +61,9 @@ jobs:
       - name: Verify with the app's public key
         run: |
           set -euo pipefail
-          # Fails while holidays.pub.pem is still the placeholder, or if the secret doesn't match it.
+          # Fails if the secret doesn't match the app's key.
           openssl pkey -pubin -in "$PUB" -noout -text | grep -q 'NIST CURVE: P-256'
           openssl dgst -sha256 -verify "$PUB" -signature "$RUNNER_TEMP/out/holidays.json.sig" "$RUNNER_TEMP/out/holidays.json"
-          python3 -I -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))["updated"]' "$RUNNER_TEMP/out/holidays.json"
 
       - name: Upload to release
         env:

@@ -11,7 +11,7 @@ tag push runs [release.yml](../.github/workflows/release.yml) (also runnable by 
 1. `build` – no secrets, read-only token: tests + `./gradlew assembleRelease` (unsigned, R8-minified APK).
 2. `sign-release` – environment `release` (tags `v*` only, no approval): zipalign + `apksigner` from the
    runner's SDK, build-provenance attestation, then uploads the APK and its `.sha256` to the release
-   (creating it if missing) and appends the signing-certificate fingerprint to its notes. It runs no repo
+   and appends the signing-certificate fingerprint to its notes. It runs no repo
    code, so a malicious Gradle plugin or dependency in `build` never sees the key.
 
 There is no approval click. The `v*` tag ruleset blocks updating and deleting tags (admins excepted) but not
@@ -21,10 +21,8 @@ tag.
 release-please and the [holidays bot](../.github/workflows/holidays.yml) use a GitHub App token (environment
 `bot`), since PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows.
 
-> **Needs a public repo.** On GitHub Free/Pro/Team, artifact attestations and the free tier of
-> `step-security/harden-runner` are public-repo only (Free also lacks environment secrets for private repos). While private the attestation step is skipped, and harden-runner provides no
-> protection (it runs in `audit` mode). After the first public release run, check its insights and switch
-> `egress-policy` to `block`.
+> harden-runner still runs in `audit` mode. Check a release run's insights and switch `egress-policy` to
+> `block`.
 
 ## One-time: the upload key
 
@@ -64,13 +62,7 @@ keytool -list -v -keystore ~/.android-keys/ale-sophamtning-upload.p12 -alias upl
 
 Merge the release-please PR. That's it.
 
-Fallback, without release-please: bump `appVersion` in `app/build.gradle.kts` and
-`.release-please-manifest.json` through a PR, then tag and push (admins only):
-
-```sh
-git switch main && git pull
-git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
-```
+There is no manual fallback: `release.yml` only uploads to a release that release-please created.
 
 ## Later: Google Play
 
@@ -107,9 +99,6 @@ key and uploads both files to the release `holidays` (created with `--latest=fal
 app release). This is the only job that writes that release. The `holidays` tag is deliberately outside the
 `v*` tag ruleset so the workflow can create it.
 
-Until the real key exists, `holidays.pub.pem` is a **placeholder**: the app rejects every download (only the
-bundled `holidays.json` is used) and the workflow fails at *Verify*.
-
 ### One-time: the signing key
 
 ```sh
@@ -117,7 +106,7 @@ mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ~/.android-keys/holidays-signing.pem
 chmod 600 ~/.android-keys/holidays-signing.pem
 
-# Public key into the app (replaces the placeholder), from the repo root:
+# Public key into the app from the repo root:
 openssl pkey -in ~/.android-keys/holidays-signing.pem -pubout -out app/src/main/assets/holidays.pub.pem
 ./gradlew testDebugUnitTest   # checks the committed key parses as P-256
 
