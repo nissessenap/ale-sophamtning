@@ -208,4 +208,8 @@ See `docs/api-samples/`:
 - `schedule_exempelgarden_1_nodinge_8types_slam.json`: 8 fractions incl. Slam `"Jan 2027"`
 - `schedule_ale_torg_10-16_multiday.json`: "Varje vecka, mån ons fre", NextWastePickup = today
 - `schedule_unknown_id_empty.json`, `schedule_no_id_error500.html`: error cases
-- `download_*.pdf` (+ `.pdf.txt` from pdftotext): PDF multi-date schedules
+- `download_*.pdf.txt`: PDF multi-date schedules, as text from `pdftotext -layout`
+  (the PDFs themselves are not kept)
+
+Street names and IDs in the samples are made up (Exempelvägen, Exempelgården,
+`9000…`), except the public Ale Torg. The rest of each response is real.
