@@ -1,9 +1,10 @@
 name: Test
 
 on:
-  push:
-    branches: [main]
+  # Not on push to main: rulesets only let tested, up-to-date PRs in.
   pull_request:
+  # Dispatched by holidays.yml: PRs opened with GITHUB_TOKEN don't trigger pull_request.
+  workflow_dispatch:
 
 permissions: {}
 
