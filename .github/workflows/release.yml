@@ -9,7 +9,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  # release-please.yml dispatches this on the new tag: its GITHUB_TOKEN-created tag doesn't fire `push`.
+  # Manual re-runs only (pick the tag as the ref). release-please's tag fires `push` above.
   # Not workflow_call: a called job's deployment ref is the caller's (main), which the release
   # environment's v* tag policy rejects.
   workflow_dispatch:
@@ -142,7 +142,7 @@ jobs:
 
           Verify: see [docs/RELEASING.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/RELEASING.md#verifying-a-release).
           EOF
-          # release-please creates the release (with its changelog) before dispatching this run.
+          # release-please creates the release (with its changelog) together with the tag.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$APK" "$APK.sha256"
             BODY="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"

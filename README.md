@@ -55,10 +55,9 @@ new or changed holiday tables, it opens (or updates) a PR from `bot/holidays-upd
 but can't be parsed. Most of the year there are no tables and nothing happens.
 
 **The bot PR still needs a human:** compare every date in it with ale.se before merging. Ale edits the
-page by hand. PRs opened by the bot don't trigger the `Test` workflow, so close and reopen the PR (or run
-`./gradlew testDebugUnitTest` locally) to get the app tests. Scraper tests: `python3 -I -m unittest discover scripts`.
-The repo setting *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*
-must be on.
+page by hand. The bot pushes through a GitHub App, so the PR gets the normal checks (set up once with
+[scripts/create-bot-app.sh](scripts/create-bot-app.sh), see [docs/RELEASING.md](docs/RELEASING.md#one-time-bot-app)).
+Scraper tests: `python3 -I -m unittest discover scripts`.
 
 ## Build, test, install
 

@@ -5,9 +5,8 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
 a release PR from the [Conventional Commits](https://www.conventionalcommits.org/) since the last release:
 the next version in `app/build.gradle.kts` (`appVersion`) and `.release-please-manifest.json`, plus a
 `CHANGELOG.md` entry. `versionCode` is derived from it (`major*10000 + minor*100 + patch`, so `0.2.0` is
-`200`); minor and patch must stay below 100. Merging the PR creates the `v*` tag and GitHub release, then
-dispatches [release.yml](../.github/workflows/release.yml) on that tag (a tag pushed with `GITHUB_TOKEN`
-fires no `push` workflow). release.yml also runs on any `v*` tag push:
+`200`); minor and patch must stay below 100. Merging the PR creates the `v*` tag and GitHub release, whose
+tag push runs [release.yml](../.github/workflows/release.yml) (also runnable by hand on a `v*` tag):
 
 1. `build` – no secrets, read-only token: tests + `./gradlew assembleRelease` (unsigned, R8-minified APK).
 2. `sign-release` – environment `release` (tags `v*` only, no approval): zipalign + `apksigner` from the
@@ -16,16 +15,32 @@ fires no `push` workflow). release.yml also runs on any `v*` tag push:
    code, so a malicious Gradle plugin or dependency in `build` never sees the key.
 
 There is no approval click. The `v*` tag ruleset blocks updating and deleting tags (admins excepted) but not
-creating them: GitHub Actions can't be a bypass actor on a user-owned repo. Trade-off: any workflow with
-`contents: write` can create a release tag, in exchange for no PAT or GitHub App for release-please.
+creating them, so release-please can. Trade-off: any workflow with `contents: write` can create a release
+tag.
 
-The release PR is opened with `GITHUB_TOKEN`, so `pull_request` checks don't run on it;
-release-please.yml dispatches `test.yml` and `lint-workflows.yml` on its branch instead.
+release-please and the [holidays bot](../.github/workflows/holidays.yml) act through a GitHub App, not
+`GITHUB_TOKEN`: PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows, so the required
+`test`/`lint-workflows` checks would never run on their PRs and the tag would not start release.yml.
 
 > **Needs a public repo.** On GitHub Free/Pro/Team, artifact attestations and the free tier of
 > `step-security/harden-runner` are public-repo only (Free also lacks environment secrets for private repos). While private the attestation step is skipped, and harden-runner provides no
 > protection (it runs in `audit` mode). After the first public release run, check its insights and switch
 > `egress-policy` to `block`.
+
+## One-time: bot app
+
+```sh
+scripts/create-bot-app.sh
+```
+
+It creates the `bot` environment (branch `main` only), then opens your browser on GitHub's "create app from
+manifest" page: click **Create GitHub App**. The app gets `contents` and `pull_requests` write, no webhook.
+The script stores its private key as `BOT_APP_PRIVATE_KEY` and its client ID as `BOT_APP_CLIENT_ID` in
+that environment, without printing or saving the key, then opens the install page: choose **Only select
+repositories → ale-sophamtning** and **Install**. Never install it on all repositories.
+
+Nothing to back up: if the key is lost or leaks, generate a new one (and delete the old) in the app's
+settings and pipe it into `gh secret set BOT_APP_PRIVATE_KEY --env bot -R NissesSenap/ale-sophamtning`.
 
 ## One-time: the upload key
 
