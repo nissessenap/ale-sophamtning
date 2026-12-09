@@ -45,7 +45,9 @@ jobs:
         if: steps.rp.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
+          PR: ${{ steps.rp.outputs.pr }}
         run: |
+          BRANCH="$(jq -r '.headBranchName // empty' <<<"${PR:-null}")"
+          [ -n "$BRANCH" ] || exit 0
           gh workflow run test.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           gh workflow run lint-workflows.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
