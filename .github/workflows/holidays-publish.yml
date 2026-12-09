@@ -1,8 +1,5 @@
 name: Publish signed holidays
 
-# Signs app/src/main/assets/holidays.json and uploads it plus holidays.json.sig to the fixed release `holidays`,
-# where the app fetches it. Environment "holidays" (main only, you approve it) holds HOLIDAYS_SIGNING_KEY.
-# Checks out only the data file and the public key, and runs no repo code. See docs/RELEASING.md.
 
 on:
   push:
@@ -18,20 +15,17 @@ concurrency:
 
 jobs:
   publish:
-    # workflow_dispatch can target any branch; the environment's branch policy also enforces main.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: holidays
     permissions:
-      contents: write # create the release / upload its assets
+      contents: write
     env:
       TAG: holidays
       DATA: app/src/main/assets/holidays.json
       PUB: app/src/main/assets/holidays.pub.pem
     steps:
-      # Community tier (free) covers PUBLIC repos only; see docs/RELEASING.md.
-      # Audit mode until a real run confirms the endpoint list; then switch to block.
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
@@ -58,7 +52,6 @@ jobs:
           printf '%s\n' "$HOLIDAYS_SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
           mkdir -p "$RUNNER_TEMP/out"
           cp "$DATA" "$RUNNER_TEMP/out/holidays.json"
-          # The exact bytes the app downloads; DER ECDSA signature (SHA256withECDSA in Java).
           openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/out/holidays.json.sig" "$RUNNER_TEMP/out/holidays.json"
 
       - name: Remove key
@@ -83,7 +76,6 @@ jobs:
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber holidays.json holidays.json.sig
           else
-            # Not latest, so it never shadows the app's v* releases.
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
               --title "Holiday data (signed)" \
               --notes "Signed holiday moves fetched by the app. Updated automatically by holidays-publish.yml; see docs/RELEASING.md." \
