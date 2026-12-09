@@ -2,7 +2,9 @@ package io.github.nissessenap.alesopor
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
@@ -109,30 +111,35 @@ fun scheduleDaily(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.
  */
 suspend fun check(ctx: Context, force: Boolean, remindDate: LocalDate = LocalDate.now(STOCKHOLM)): Outcome? {
     val address = prefs(ctx).getString("address", null) ?: return Outcome.NothingDue
+    val res = localized(ctx) // in-app language, not only the system one
     val bins = try {
         Api.schedule(address, loadMoves(ctx))
     } catch (e: Exception) {
-        if (force) notify(ctx, "Kunde inte hämta schemat: ${e.message}")
+        if (force) notify(ctx, "${res.getString(R.string.schedule_failed)}: ${e.message}")
         return null
     }
     val outcome = reminderFor(bins, remindDate, ZonedDateTime.now(STOCKHOLM))
     when (outcome) {
-        is Outcome.Due -> notify(ctx, reminderText(outcome.reminder))
+        is Outcome.Due -> notify(ctx, reminderText(outcome.reminder) { id, arg -> res.getString(id, arg) })
         // ponytail: nags every evening until the user searches again; better than silently never reminding.
-        Outcome.AddressNotFound -> notify(ctx, "Adressen hittades inte – sök upp den igen i appen")
-        Outcome.NothingDue, Outcome.TooLate -> if (force) notify(ctx, "Inget hämtas imorgon")
+        Outcome.AddressNotFound -> notify(ctx, res.getString(R.string.address_not_found))
+        Outcome.NothingDue, Outcome.TooLate -> if (force) notify(ctx, res.getString(R.string.notif_nothing_tomorrow))
     }
     return outcome
 }
 
 fun notify(ctx: Context, text: String) {
+    val res = localized(ctx)
     val nm = NotificationManagerCompat.from(ctx)
-    nm.createNotificationChannel(NotificationChannel("pickup", "Sophämtning", NotificationManager.IMPORTANCE_DEFAULT))
+    nm.createNotificationChannel(NotificationChannel("pickup", res.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT))
     if (!nm.areNotificationsEnabled()) return
+    val tap = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(ctx, "pickup")
-        .setSmallIcon(android.R.drawable.ic_popup_reminder)
-        .setContentTitle("Sophämtning Ale")
+        .setSmallIcon(R.drawable.ic_launcher_foreground) // white-only vector, so it works as a status bar icon
+        .setContentTitle(res.getString(R.string.app_name))
         .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text)) // holiday hints don't fit on one line
+        .setContentIntent(tap)
         .setAutoCancel(true)
         .build()
     try {

@@ -48,15 +48,18 @@ class ScheduleTest {
     }
 
     @Test fun formatsReminder() {
-        assertEquals("Imorgon hämtas: Restavfall, Matavfall", reminderText(Reminder(listOf("Restavfall", "Matavfall"), false, false)))
-        assertEquals(
-            "Imorgon hämtas: Matavfall (flyttad, helgdag – låt kärlet stå kvar tills det tömts)",
-            reminderText(Reminder(listOf("Matavfall"), true, false)),
-        )
-        assertEquals(
-            "Snart hämtas: Glas. Röd dag i veckan – hämtningen kan flyttas tidigare, kolla ale.se",
-            reminderText(Reminder(listOf("Glas"), false, true)),
-        )
+        // Fake resources: key name plus the argument, so the test checks which strings are combined.
+        val str = { id: Int, arg: String -> when (id) {
+            R.string.notif_tomorrow -> "tomorrow($arg)"
+            R.string.notif_soon -> "soon($arg)"
+            R.string.notif_moved_hint -> "moved"
+            R.string.notif_unverified_holiday -> "unverified"
+            else -> error("unexpected $id")
+        } }
+        assertEquals("tomorrow(Restavfall, Matavfall)", reminderText(Reminder(listOf("Restavfall", "Matavfall"), false, false), str))
+        assertEquals("tomorrow(Matavfall) moved", reminderText(Reminder(listOf("Matavfall"), true, false), str))
+        assertEquals("soon(Glas) unverified", reminderText(Reminder(listOf("Glas"), false, true), str))
+        assertEquals("soon(Glas, Mat) unverified", reminderText(Reminder(listOf("Glas", "Mat"), true, true), str))
     }
 
     @Test fun nonDateValuesAreNeverDue() {

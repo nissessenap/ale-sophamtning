@@ -28,6 +28,7 @@
 
     <string name="notif_channel_name">Bin pickup reminder</string>
     <string name="notif_tomorrow">Tomorrow\'s pickup: %1$s</string>
+    <string name="notif_soon">Coming up: %1$s</string>
     <string name="notif_moved_hint">Moved due to a public holiday – leave the bin out until it has been emptied.</string>
     <string name="notif_unverified_holiday">Holiday week – the pickup day may change. Check ale.se.</string>
     <string name="notif_nothing_tomorrow">Nothing is collected tomorrow</string>

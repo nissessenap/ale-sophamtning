@@ -8,7 +8,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
 
-// Pure logic: no Android imports beyond org.json, so it runs in plain JUnit.
+// Pure logic: no Android imports beyond org.json (and R ids), so it runs in plain JUnit.
 
 /** All date maths is Swedish time, so a phone abroad still reminds for the bins at home. */
 val STOCKHOLM: ZoneId = ZoneId.of("Europe/Stockholm")
@@ -96,12 +96,15 @@ fun reminderFor(bins: List<Bin>, remindDate: LocalDate, now: ZonedDateTime): Out
     return Outcome.Due(Reminder(due.map { it.type }.distinct(), due.any { it.moved }, due.any { it.unverifiedHoliday }))
 }
 
-// ponytail: hardcoded Swedish; the orchestrator moves this to string resources.
-fun reminderText(r: Reminder): String {
+/**
+ * Notification text. [str] resolves a string resource with one argument (the waste types), e.g.
+ * `localized(ctx)::getString`; strings without a placeholder ignore it. Kept free of Context so it's unit-testable.
+ */
+fun reminderText(r: Reminder, str: (id: Int, arg: String) -> String): String {
     val types = r.wasteTypes.joinToString(", ")
     // ponytail: one wording for "maybe tomorrow, maybe the day after" instead of splitting the list by day.
-    if (r.unverifiedHoliday) return "Snart hämtas: $types. Röd dag i veckan – hämtningen kan flyttas tidigare, kolla ale.se"
-    return "Imorgon hämtas: $types" + if (r.moved) " (flyttad, helgdag – låt kärlet stå kvar tills det tömts)" else ""
+    if (r.unverifiedHoliday) return str(R.string.notif_soon, types) + " " + str(R.string.notif_unverified_holiday, types)
+    return str(R.string.notif_tomorrow, types) + if (r.moved) " " + str(R.string.notif_moved_hint, types) else ""
 }
 
 /**
