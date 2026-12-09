@@ -84,7 +84,7 @@ BRANCH_RULESET="$(jq -n --argjson checks "$CHECKS_JSON" '{
         required_review_thread_resolution: true,
         allowed_merge_methods: ["squash", "rebase"] } },
     { type: "required_status_checks", parameters: {
-        strict_required_status_checks_policy: false,
+        strict_required_status_checks_policy: true,
         do_not_enforce_on_create: false,
         required_status_checks: $checks } }
   ]
