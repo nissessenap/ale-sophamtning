@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import androidx.work.ExistingWorkPolicy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge() // status bar icons follow light/dark
         super.onCreate(savedInstanceState)
-        scheduleDaily(this)
+        scheduleDaily(this, ExistingWorkPolicy.KEEP)
         if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -104,6 +105,7 @@ fun App() {
                 SearchScreen { picked ->
                     prefs(ctx).edit { putString("address", picked) }
                     address = picked
+                    scheduleDaily(ctx) // REPLACE
                 }
             } else {
                 MainScreen(a) {

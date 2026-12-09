@@ -89,7 +89,8 @@ suspend fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> = withContext(Dis
 private const val KEY_DATE = "remindDate"
 
 /**
- * Enqueue the next daily check. REPLACE from the app; APPEND_OR_REPLACE from inside the worker so it doesn't
+ * Enqueue the next daily check. KEEP on app start (REPLACE would cancel an evening run still waiting for
+ * network), REPLACE when the time or address changes, APPEND_OR_REPLACE from inside the worker so it doesn't
  * cancel itself. The evening it is for travels as input data, so a delayed run or retry checks the right day.
  */
 fun scheduleDaily(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE, after: LocalDate? = null) {
