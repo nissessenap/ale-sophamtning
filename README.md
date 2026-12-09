@@ -40,7 +40,7 @@ Keep keys sorted with 2-space indent and a trailing newline (the scraper writes 
 
 Merging to `main` runs [holidays-publish.yml](.github/workflows/holidays-publish.yml), which signs the file
 (ECDSA P-256) and uploads it to the GitHub release
-[`holidays`](https://github.com/NissesSenap/ale-sophamtning/releases/tag/holidays) once you approve it. The app
+[`holidays`](https://github.com/NissesSenap/ale-sophamtning/releases/tag/holidays) (no approval step). The app
 fetches it from there at most once a day, checks the signature against the public key built into the app,
 and caches it, so a fix reaches users without a new release. Unsigned, tampered or older files are ignored.
 See [docs/RELEASING.md](docs/RELEASING.md#holiday-data-signing). (Until the signing key is set up, only the
@@ -82,8 +82,9 @@ With several devices attached, add `-s <serial>`. On the emulator: `emulator -av
 
 ## Releases and security
 
-Signed APKs are published on GitHub Releases by a tag-triggered workflow; see
-[docs/RELEASING.md](docs/RELEASING.md) for how to cut and verify one. Repo settings live in
+Releases are automated with release-please: merging its release PR tags the version and publishes a signed
+APK on GitHub Releases, with no approval click. See [docs/RELEASING.md](docs/RELEASING.md) for details and
+how to verify one. Repo settings live in
 [scripts/harden-repo.sh](scripts/harden-repo.sh). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 APK signing certificate SHA-256:

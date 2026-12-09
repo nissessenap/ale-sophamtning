@@ -9,7 +9,6 @@
 set -euo pipefail
 
 REPO="${1:-NissesSenap/ale-sophamtning}"
-OWNER="${REPO%%/*}"
 # Required status checks = workflow job ids (check run names). Keep in sync with .github/workflows.
 REQUIRED_CHECKS=(test lint-workflows)
 GITHUB_ACTIONS_APP_ID=15368 # checks must come from GitHub Actions, not any app that can post a status
@@ -33,7 +32,6 @@ if [ "$VISIBILITY" != "public" ]; then
 !!! $REPO is $VISIBILITY. On GitHub Free (personal account) these are NOT available for private repos:
 !!!   - rulesets (branch + tag)                         -> Pro/Team, or make the repo public
 !!!   - environment secrets, deployment tag policies    -> Pro/Team, or public
-!!!   - environment required reviewers, wait timers     -> public only (Free/Pro/Team); Enterprise otherwise
 !!!   - artifact attestations (release.yml skips them)  -> public only (Free/Pro/Team); Enterprise otherwise
 !!!   - secret scanning + push protection               -> public only, or GitHub Secret Protection
 !!!   - step-security/harden-runner community tier      -> public only (Enterprise tier for private)
@@ -91,30 +89,32 @@ BRANCH_RULESET="$(jq -n --argjson checks "$CHECKS_JSON" '{
 }')"
 upsert_ruleset "main" "$BRANCH_RULESET"
 
-say "Tag ruleset for v* (only admins may create/update/delete release tags)"
+say "Tag ruleset for v* (create: anyone with write; update/delete: admins only)"
+# GitHub Actions can't be a ruleset bypass actor on a user-owned repo, so creation stays unrestricted
+# for release-please. See docs/RELEASING.md.
 TAG_RULESET="$(jq -n '{
   name: "release-tags",
   target: "tag",
   enforcement: "active",
   conditions: { ref_name: { include: ["refs/tags/v*"], exclude: [] } },
   bypass_actors: [ { actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" } ],
-  rules: [ { type: "creation" }, { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" } ]
+  rules: [ { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" } ]
 }')"
 upsert_ruleset "release-tags" "$TAG_RULESET"
 
 # ---------------------------------------------------------------------------------------------------------
-say "Environment 'release' (tags v* only, owner must approve)"
-OWNER_ID="$(api "users/$OWNER" --jq .id)"
-echo "reviewer: $OWNER (id $OWNER_ID); prevent_self_review=false (solo maintainer approves own release)"
-ENV_BODY="$(jq -n --argjson id "$OWNER_ID" '{
+say "Environment 'release' (tags v* only, no approval)"
+# No required reviewers: the deployment policies and the tag/branch rulesets gate these environments.
+# `reviewers: []` removes reviewers set by earlier versions of this script (checked after 'holidays').
+ENV_BODY="$(jq -n '{
   wait_timer: 0,
   prevent_self_review: false,
-  reviewers: [ { type: "User", id: $id } ],
+  reviewers: [],
   deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
 }')"
 if ! api -X PUT "repos/$REPO/environments/release" --input - <<<"$ENV_BODY" >/dev/null; then
-  warn "environment 'release' with required reviewer refused (needs a public repo on Free/Pro/Team)"
-  echo "retrying without reviewers / branch policy (creates the bare environment)"
+  warn "environment 'release' with deployment policy refused (plan/visibility)"
+  echo "retrying without branch policy (creates the bare environment)"
   api -X PUT "repos/$REPO/environments/release" >/dev/null || warn "could not create environment 'release'"
 fi
 if api "repos/$REPO/environments/release/deployment-branch-policies" \
@@ -126,13 +126,13 @@ else
     -f name='v*' -f type=tag >/dev/null || warn "deployment tag policy 'v*' refused (plan/visibility)"
 fi
 
-say "Environment 'holidays' (branch main only, owner must approve; holds HOLIDAYS_SIGNING_KEY)"
-# Same body as 'release': owner reviewer, custom deployment policies. Used by holidays-publish.yml, the only
-# job that writes the 'holidays' release. That tag is deliberately outside the v* tag ruleset, so the workflow
-# can create the release; what matters is the signature, which only this environment can produce.
+say "Environment 'holidays' (branch main only, no approval; holds HOLIDAYS_SIGNING_KEY)"
+# Same body as 'release'. Used by holidays-publish.yml, the only job that writes the 'holidays' release.
+# That tag is deliberately outside the v* tag ruleset, so the workflow can create the release; what matters
+# is the signature, which only this environment can produce.
 if ! api -X PUT "repos/$REPO/environments/holidays" --input - <<<"$ENV_BODY" >/dev/null; then
-  warn "environment 'holidays' with required reviewer refused (needs a public repo on Free/Pro/Team)"
-  echo "retrying without reviewers / branch policy (creates the bare environment)"
+  warn "environment 'holidays' with deployment policy refused (plan/visibility)"
+  echo "retrying without branch policy (creates the bare environment)"
   api -X PUT "repos/$REPO/environments/holidays" >/dev/null || warn "could not create environment 'holidays'"
 fi
 if api "repos/$REPO/environments/holidays/deployment-branch-policies" \
@@ -144,8 +144,14 @@ else
     -f name=main -f type=branch >/dev/null || warn "deployment branch policy 'main' refused (plan/visibility)"
 fi
 
+for env in release holidays; do
+  n="$(api "repos/$REPO/environments/$env" \
+         --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length' 2>/dev/null || echo "?")"
+  [ "$n" = 0 ] || warn "environment '$env' still has required reviewers ($n); remove them in Settings > Environments"
+done
+
 # ---------------------------------------------------------------------------------------------------------
-say "Actions: read-only default token, Actions may open PRs (holidays.yml)"
+say "Actions: read-only default token, Actions may open PRs (holidays.yml, release-please.yml)"
 api -X PUT "repos/$REPO/actions/permissions/workflow" \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true >/dev/null \
   || warn "workflow permissions update failed"

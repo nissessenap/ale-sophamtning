@@ -1,15 +1,29 @@
 # Releasing
 
-Pushing a `v*` tag runs [release.yml](../.github/workflows/release.yml):
+Releases are cut by [release-please](https://github.com/googleapis/release-please)
+([release-please.yml](../.github/workflows/release-please.yml)). On every push to `main` it opens or updates
+a release PR from the [Conventional Commits](https://www.conventionalcommits.org/) since the last release:
+the next version in `app/build.gradle.kts` (`appVersion`) and `.release-please-manifest.json`, plus a
+`CHANGELOG.md` entry. `versionCode` is derived from it (`major*10000 + minor*100 + patch`, so `0.2.0` is
+`200`); minor and patch must stay below 100. Merging the PR creates the `v*` tag and GitHub release, then
+dispatches [release.yml](../.github/workflows/release.yml) on that tag (a tag pushed with `GITHUB_TOKEN`
+fires no `push` workflow). release.yml also runs on any `v*` tag push:
 
 1. `build` – no secrets, read-only token: tests + `./gradlew assembleRelease` (unsigned, R8-minified APK).
-2. `sign-release` – environment `release` (tags `v*` only, you approve it): zipalign + `apksigner` from the
-   runner's SDK, build-provenance attestation, GitHub release with the APK and its `.sha256`. It runs no repo
+2. `sign-release` – environment `release` (tags `v*` only, no approval): zipalign + `apksigner` from the
+   runner's SDK, build-provenance attestation, then uploads the APK and its `.sha256` to the release
+   (creating it if missing) and appends the signing-certificate fingerprint to its notes. It runs no repo
    code, so a malicious Gradle plugin or dependency in `build` never sees the key.
 
-> **Needs a public repo.** On GitHub Free/Pro/Team, environment required reviewers, artifact attestations and
-> the free tier of `step-security/harden-runner` are public-repo only (Free also lacks environment secrets
-> for private repos). While private the attestation step is skipped, and harden-runner provides no
+There is no approval click. The `v*` tag ruleset blocks updating and deleting tags (admins excepted) but not
+creating them: GitHub Actions can't be a bypass actor on a user-owned repo. Trade-off: any workflow with
+`contents: write` can create a release tag, in exchange for no PAT or GitHub App for release-please.
+
+The release PR is opened with `GITHUB_TOKEN`, so `pull_request` checks don't run on it;
+release-please.yml dispatches `test.yml` and `lint-workflows.yml` on its branch instead.
+
+> **Needs a public repo.** On GitHub Free/Pro/Team, artifact attestations and the free tier of
+> `step-security/harden-runner` are public-repo only (Free also lacks environment secrets for private repos). While private the attestation step is skipped, and harden-runner provides no
 > protection (it runs in `audit` mode). After the first public release run, check its insights and switch
 > `egress-policy` to `block`.
 
@@ -49,20 +63,28 @@ keytool -list -v -keystore ~/.android-keys/ale-sophamtning-upload.p12 -alias upl
 
 ## Cutting a release
 
-1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, merge to `main`.
-2. Tag and push (only admins may create `v*` tags):
-   ```sh
-   git switch main && git pull
-   git tag -a v0.2 -m v0.2 && git push origin v0.2
-   ```
-3. Actions → the *Release* run → *Review deployments* → approve `release`.
+Merge the release-please PR. That's it.
+
+Fallback, without release-please: bump `appVersion` in `app/build.gradle.kts` and
+`.release-please-manifest.json` through a PR, then tag and push (admins only):
+
+```sh
+git switch main && git pull
+git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
+```
+
+## Later: Google Play
+
+Play upload will be added to `release.yml` (Gradle Play Publisher, or a SHA-pinned upload action; keep the
+Play credentials out of jobs that run Gradle), with store metadata in the fastlane layout
+(`fastlane/metadata/android/<locale>/...`), which F-Droid reads too. Not implemented yet.
 
 ## Verifying a release
 
 ```sh
-gh attestation verify ale-sophamtning-v0.2.apk -R NissesSenap/ale-sophamtning
-sha256sum -c ale-sophamtning-v0.2.apk.sha256
-apksigner verify --print-certs ale-sophamtning-v0.2.apk   # from Android SDK build-tools
+gh attestation verify ale-sophamtning-v0.2.0.apk -R NissesSenap/ale-sophamtning
+sha256sum -c ale-sophamtning-v0.2.0.apk.sha256
+apksigner verify --print-certs ale-sophamtning-v0.2.0.apk   # from Android SDK build-tools
 ```
 
 The `certificate SHA-256 digest` must match the one published in the README/release notes. The attestation
@@ -80,7 +102,7 @@ to the release (or to GitHub's CDN) can at most stop updates, not inject dates.
 
 Pushing a change to `app/src/main/assets/holidays.json` on `main` (or *Run workflow*) runs
 [holidays-publish.yml](../.github/workflows/holidays-publish.yml): environment `holidays` (branch `main` only,
-you approve it) holds `HOLIDAYS_SIGNING_KEY`. It checks out only `holidays.json` and `holidays.pub.pem`,
+no approval) holds `HOLIDAYS_SIGNING_KEY`. It checks out only `holidays.json` and `holidays.pub.pem`,
 signs with `openssl dgst -sha256 -sign` (ECDSA P-256, DER), verifies with the committed public key, shreds the
 key and uploads both files to the release `holidays` (created with `--latest=false`, so it never shadows an
 app release). This is the only job that writes that release. The `holidays` tag is deliberately outside the
@@ -106,7 +128,7 @@ gh secret set HOLIDAYS_SIGNING_KEY --env holidays -R NissesSenap/ale-sophamtning
 
 **Back it up**: put `holidays-signing.pem` in your password manager. Then commit `holidays.pub.pem` through a
 PR. Users get remote holiday data once they run an app release that contains it. After merging, run
-*Actions → Publish signed holidays → Run workflow* and approve `holidays`.
+*Actions → Publish signed holidays → Run workflow*.
 
 ### Rotation
 

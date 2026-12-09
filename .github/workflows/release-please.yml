@@ -1,0 +1,51 @@
+name: Release Please
+
+# Needs repo setting: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+# The PR, tag and release are made with GITHUB_TOKEN, which fires no pull_request or push workflows,
+# so this job dispatches the release build and the PR's required checks itself.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - id: rp
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+
+      - name: Build and publish the release
+        if: steps.rp.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
+      - name: Run required checks on the release PR
+        if: steps.rp.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
+        run: |
+          gh workflow run test.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run lint-workflows.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
