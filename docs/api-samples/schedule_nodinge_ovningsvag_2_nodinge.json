@@ -1,0 +1,98 @@
+{
+  "RhServices": [
+    {
+      "BinDirection": null,
+      "NextWastePickup": "2026-12-11",
+      "WastePickupsPerYear": 26,
+      "WasteType": "Restavfall",
+      "WastePickupFrequency": "Fredag jämn vecka, helår.",
+      "WastePickupFrequencyCode": "Fredag jämn vecka, helår.",
+      "BinType": {
+        "Code": "K190",
+        "Size": 190.00,
+        "Unit": "l",
+        "ContainerType": "Kärl"
+      },
+      "NumberOfBins": 1.00,
+      "Fee": {
+        "Description": "190 l Kärl för Restavfall med tömning Var 14:e dag, helår. T",
+        "BinType": {
+          "Code": "K190",
+          "Size": 190.00,
+          "Unit": "l",
+          "ContainerType": "Kärl"
+        },
+        "WastePickupsPerYear": 26,
+        "WastePickupFrequency": "Var 14:e dag, helår. T",
+        "WastePickupFrequencyCode": "H20",
+        "WasteType": "Restavfall",
+        "ChangeSizeOfBinText": null,
+        "ChangeFrequencyText": null,
+        "Code": "KÄ190RE26FV",
+        "Product": "RENH",
+        "PartProduct": "KÄLLS",
+        "Designation": "Kärl 190 L, restavfall. Var 14:e dag. FV",
+        "CalculatedCost": 0,
+        "IsCostCalculated": false,
+        "PartYearStarts": "/Date(-62135596800000)/",
+        "PartYearEnds": "/Date(-62135596800000)/",
+        "PartYearDescription": "",
+        "ID": 0
+      },
+      "NumberOfBinsAntl": 0,
+      "IsActive": true,
+      "ID": 900014,
+      "Description": "1 st 190 l kärl för restavfall med tömning fredag jämn vecka, helår.",
+      "StartDate": "/Date(1207000800000)/",
+      "StopDate": "/Date(-62135596800000)/",
+      "BuildingID": "9000000003"
+    },
+    {
+      "BinDirection": null,
+      "NextWastePickup": "2026-12-11",
+      "WastePickupsPerYear": 26,
+      "WasteType": "Matavfall",
+      "WastePickupFrequency": "Fredag jämn vecka, helår.",
+      "WastePickupFrequencyCode": "Fredag jämn vecka, helår.",
+      "BinType": {
+        "Code": "K140",
+        "Size": 140.00,
+        "Unit": "l",
+        "ContainerType": "Kärl"
+      },
+      "NumberOfBins": 1.00,
+      "Fee": {
+        "Description": "140 l Kärl för Matavfall med tömning Var 14:e dag, helår. T",
+        "BinType": {
+          "Code": "K140",
+          "Size": 140.00,
+          "Unit": "l",
+          "ContainerType": "Kärl"
+        },
+        "WastePickupsPerYear": 26,
+        "WastePickupFrequency": "Var 14:e dag, helår. T",
+        "WastePickupFrequencyCode": "H20",
+        "WasteType": "Matavfall",
+        "ChangeSizeOfBinText": null,
+        "ChangeFrequencyText": null,
+        "Code": "KÄ140MA26FV",
+        "Product": "RENH",
+        "PartProduct": "KÄLLS",
+        "Designation": "Kärl 140 L, matavfall. Var 14:e dag. FV",
+        "CalculatedCost": 0,
+        "IsCostCalculated": false,
+        "PartYearStarts": "/Date(-62135596800000)/",
+        "PartYearEnds": "/Date(-62135596800000)/",
+        "PartYearDescription": "",
+        "ID": 0
+      },
+      "NumberOfBinsAntl": 0,
+      "IsActive": true,
+      "ID": 900015,
+      "Description": "1 st 140 l kärl för matavfall med tömning fredag jämn vecka, helår.",
+      "StartDate": "/Date(1696456800000)/",
+      "StopDate": "/Date(-62135596800000)/",
+      "BuildingID": "9000000003"
+    }
+  ]
+}

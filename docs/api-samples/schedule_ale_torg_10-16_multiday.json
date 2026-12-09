@@ -1,0 +1,98 @@
+{
+  "RhServices": [
+    {
+      "BinDirection": null,
+      "NextWastePickup": "2026-12-09",
+      "WastePickupsPerYear": 156,
+      "WasteType": "Restavfall",
+      "WastePickupFrequency": "Varje vecka, mån ons fre",
+      "WastePickupFrequencyCode": "Varje vecka, mån ons fre",
+      "BinType": {
+        "Code": "K660",
+        "Size": 660.00,
+        "Unit": "l",
+        "ContainerType": "Kärl"
+      },
+      "NumberOfBins": 3.00,
+      "Fee": {
+        "Description": "660 l Kärl för Restavfall med tömning 3 ggr i veckan, helår. T",
+        "BinType": {
+          "Code": "K660",
+          "Size": 660.00,
+          "Unit": "l",
+          "ContainerType": "Kärl"
+        },
+        "WastePickupsPerYear": 156,
+        "WastePickupFrequency": "3 ggr i veckan, helår. T",
+        "WastePickupFrequencyCode": "H13",
+        "WasteType": "Restavfall",
+        "ChangeSizeOfBinText": null,
+        "ChangeFrequencyText": null,
+        "Code": "KÄ660RE156FV",
+        "Product": "RENH",
+        "PartProduct": "KÄLLS",
+        "Designation": "Kärl 660 L, restavfall. 3ggr/vecka. FV. D",
+        "CalculatedCost": 0,
+        "IsCostCalculated": false,
+        "PartYearStarts": "/Date(-62135596800000)/",
+        "PartYearEnds": "/Date(-62135596800000)/",
+        "PartYearDescription": "",
+        "ID": 0
+      },
+      "NumberOfBinsAntl": 0,
+      "IsActive": true,
+      "ID": 105285,
+      "Description": "3 st 660 l kärl för restavfall med tömning varje vecka, mån ons fre",
+      "StartDate": "/Date(1207000800000)/",
+      "StopDate": "/Date(-62135596800000)/",
+      "BuildingID": "3113370013"
+    },
+    {
+      "BinDirection": null,
+      "NextWastePickup": "2026-12-09",
+      "WastePickupsPerYear": 156,
+      "WasteType": "Matavfall",
+      "WastePickupFrequency": "Varje vecka, mån ons fre",
+      "WastePickupFrequencyCode": "Varje vecka, mån ons fre",
+      "BinType": {
+        "Code": "K140",
+        "Size": 140.00,
+        "Unit": "l",
+        "ContainerType": "Kärl"
+      },
+      "NumberOfBins": 1.00,
+      "Fee": {
+        "Description": "140 l Kärl för Matavfall med tömning 3 ggr i veckan, helår. T",
+        "BinType": {
+          "Code": "K140",
+          "Size": 140.00,
+          "Unit": "l",
+          "ContainerType": "Kärl"
+        },
+        "WastePickupsPerYear": 156,
+        "WastePickupFrequency": "3 ggr i veckan, helår. T",
+        "WastePickupFrequencyCode": "H13",
+        "WasteType": "Matavfall",
+        "ChangeSizeOfBinText": null,
+        "ChangeFrequencyText": null,
+        "Code": "KÄ140MA156FV",
+        "Product": "RENH",
+        "PartProduct": "KÄLLS",
+        "Designation": "Kärl 140 L, matavfall. 3ggr/vecka. FV",
+        "CalculatedCost": 0,
+        "IsCostCalculated": false,
+        "PartYearStarts": "/Date(-62135596800000)/",
+        "PartYearEnds": "/Date(-62135596800000)/",
+        "PartYearDescription": "",
+        "ID": 0
+      },
+      "NumberOfBinsAntl": 0,
+      "IsActive": true,
+      "ID": 148808,
+      "Description": "1 st 140 l kärl för matavfall med tömning varje vecka, mån ons fre",
+      "StartDate": "/Date(1700694000000)/",
+      "StopDate": "/Date(-62135596800000)/",
+      "BuildingID": "3113370013"
+    }
+  ]
+}
