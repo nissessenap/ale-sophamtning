@@ -7,14 +7,17 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -23,10 +26,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 
 fun prefs(ctx: Context) = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
 fun notifyTime(ctx: Context) = prefs(ctx).run { LocalTime.of(getInt("hour", 19), getInt("minute", 0)) }
@@ -39,10 +43,10 @@ object Api {
         http(BASE + "SearchAdress", JSONObject().put("searchText", q.replace("'", "")).toString())
     )
 
-    /** Pass [moves] from [loadMoves] to get holiday-shifted dates. An empty list means the address is gone. */
-    suspend fun schedule(address: String, moves: Map<LocalDate, LocalDate> = emptyMap()): List<Bin> {
-        val id = buildingId(address) ?: throw IOException("Inget ID i adressen")
-        return parseBins(http(BASE + "GetWastePickupSchedule?address=" + URLEncoder.encode("($id)", "UTF-8")), moves)
+    /** Raw GetWastePickupSchedule JSON; parse with [parseBins]. */
+    suspend fun schedule(address: String): String {
+        val id = buildingId(address) ?: throw IOException("no building ID in address")
+        return http(BASE + "GetWastePickupSchedule?address=" + URLEncoder.encode("($id)", "UTF-8"))
     }
 }
 
@@ -69,72 +73,114 @@ private suspend fun http(url: String, postBody: String? = null, requireJson: Boo
 
 private const val HOLIDAYS_URL = "https://raw.githubusercontent.com/NissesSenap/ale-sophamtning/main/app/src/main/assets/holidays.json"
 
+/** Atomic replace, so a reader (the alarm) never sees half a file. */
+private fun writeAtomic(f: File, text: String) {
+    val tmp = File(f.path + ".tmp")
+    tmp.writeText(text)
+    tmp.renameTo(f)
+}
+
 /**
- * Holiday moves: fetch the remote copy (cached in filesDir on success), merged with the bundled asset.
- * Never throws: a failed fetch falls back to cache, then the bundled asset.
+ * Fetch the remote holidays.json into filesDir, at most once per 24h (failures count too).
+ * A failed fetch keeps the old cache and the bundled asset.
  */
-suspend fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> = withContext(Dispatchers.IO) {
-    val cache = File(ctx.filesDir, "holidays.json")
+private suspend fun refreshHolidays(ctx: Context) = withContext(Dispatchers.IO) {
+    val now = System.currentTimeMillis()
+    if (now - prefs(ctx).getLong("holidaysAt", 0) in 0 until TimeUnit.HOURS.toMillis(24)) return@withContext
+    prefs(ctx).edit { putLong("holidaysAt", now) }
     try {
         val text = http(HOLIDAYS_URL, requireJson = false) // raw.githubusercontent serves text/plain
         parseHolidays(text) // validate before caching
-        val tmp = File(ctx.filesDir, "holidays.json.tmp")
-        tmp.writeText(text)
-        tmp.renameTo(cache)
+        writeAtomic(File(ctx.filesDir, "holidays.json"), text)
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Exception) { // ponytail: repo is private for now, so this 404s; that's expected
     }
+}
+
+/** Holiday moves from local data only: the cached remote copy merged with the bundled asset. Never throws. */
+fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> {
     val bundled = runCatching { parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() }) }.getOrNull()
-    val cached = runCatching { parseHolidays(cache.readText()) }.getOrNull()
-    mergeHolidays(bundled, cached)
+    val cached = runCatching { parseHolidays(File(ctx.filesDir, "holidays.json").readText()) }.getOrNull()
+    return mergeHolidays(bundled, cached)
 }
 
-private const val KEY_DATE = "remindDate"
+/**
+ * Fetch the saved address's schedule into the cache: filesDir/schedule.json, plus fetch time and address in prefs.
+ * Returns false on failure; the previous cache then stays in use.
+ */
+suspend fun fetch(ctx: Context): Boolean {
+    val address = prefs(ctx).getString("address", null) ?: return true
+    refreshHolidays(ctx)
+    return try {
+        val json = Api.schedule(address)
+        parseBins(json) // validate before caching (throws on Ale's HTML error page)
+        withContext(Dispatchers.IO) {
+            writeAtomic(File(ctx.filesDir, "schedule.json"), json)
+            prefs(ctx).edit(commit = true) { putLong("fetchedAt", System.currentTimeMillis()); putString("cacheFor", address) }
+        }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+}
+
+/** When the cache for the saved address was fetched; null if there is none (or it is for another address). */
+fun fetchedAt(ctx: Context): Instant? = prefs(ctx).run {
+    if (!contains("fetchedAt") || getString("cacheFor", null) != getString("address", null)) null
+    else Instant.ofEpochMilli(getLong("fetchedAt", 0))
+}
+
+/** The cached schedule for the saved address, holiday-shifted; null if there is none. */
+fun cachedBins(ctx: Context): List<Bin>? {
+    if (fetchedAt(ctx) == null) return null
+    return runCatching { parseBins(File(ctx.filesDir, "schedule.json").readText(), loadMoves(ctx)) }.getOrNull()
+}
+
+private fun online() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 /**
- * Enqueue the next daily check. KEEP on app start (REPLACE would cancel an evening run still waiting for
- * network), REPLACE when the time or address changes, APPEND_OR_REPLACE from inside the worker so it doesn't
- * cancel itself. The evening it is for travels as input data, so a delayed run or retry checks the right day.
+ * Keep the cache fresh with a periodic fetch (KEEP, so app starts don't reset it).
+ * ponytail: every 6h instead of a job timed before the reminder; it's one tiny request, and Doze delays both.
  */
-fun scheduleDaily(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE, after: LocalDate? = null) {
-    val (date, delay) = nextRun(ZonedDateTime.now(STOCKHOLM), notifyTime(ctx), after)
-    val req = OneTimeWorkRequestBuilder<PickupWorker>()
-        .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
-        .setInputData(workDataOf(KEY_DATE to date.toString()))
-        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+fun schedulePeriodicFetch(ctx: Context) {
+    val req = PeriodicWorkRequestBuilder<PickupWorker>(6, TimeUnit.HOURS)
+        .setConstraints(online())
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
         .build()
-    WorkManager.getInstance(ctx).enqueueUniqueWork("daily", policy, req)
+    WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("fetch", ExistingPeriodicWorkPolicy.KEEP, req)
 }
 
-/**
- * Fetch and notify about pickups the day after [remindDate]. With force=true always posts (for "Testa notis nu").
- * Returns null on fetch error, else the [Outcome] (AddressNotFound when the saved address has no bins).
- */
-suspend fun check(ctx: Context, force: Boolean, remindDate: LocalDate = LocalDate.now(STOCKHOLM)): Outcome? {
-    val address = prefs(ctx).getString("address", null) ?: return Outcome.NothingDue
-    val res = localized(ctx) // in-app language, not only the system one
-    val bins = try {
-        Api.schedule(address, loadMoves(ctx))
-    } catch (e: Exception) {
-        if (force) notify(ctx, "${res.getString(R.string.schedule_failed)}: ${e.message}")
-        return null
-    }
-    val outcome = reminderFor(bins, remindDate, ZonedDateTime.now(STOCKHOLM))
-    when (outcome) {
-        is Outcome.Due -> notify(ctx, reminderText(outcome.reminder) { id, arg -> res.getString(id, arg) })
-        // ponytail: nags every evening until the user searches again; better than silently never reminding.
-        Outcome.AddressNotFound -> notify(ctx, res.getString(R.string.address_not_found))
-        Outcome.NothingDue, Outcome.TooLate -> if (force) notify(ctx, res.getString(R.string.notif_nothing_tomorrow))
-    }
-    return outcome
+/** One extra fetch as soon as there is network: after a failed fetch in the app, or a stale cache at reminder time. */
+fun fetchSoon(ctx: Context) {
+    val req = OneTimeWorkRequestBuilder<PickupWorker>()
+        .setConstraints(online())
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+        .build()
+    WorkManager.getInstance(ctx).enqueueUniqueWork("fetchSoon", ExistingWorkPolicy.KEEP, req)
+}
+
+private const val CHANNEL = "pickup"
+
+fun ensureChannel(ctx: Context) = NotificationManagerCompat.from(ctx).createNotificationChannel(
+    NotificationChannel(CHANNEL, localized(ctx).getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+)
+
+/** True when nothing we post would be shown: app notifications off, or our channel turned off. */
+fun notificationsBlocked(ctx: Context): Boolean {
+    val nm = NotificationManagerCompat.from(ctx)
+    return !nm.areNotificationsEnabled() || nm.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
 }
 
 fun notify(ctx: Context, text: String) {
     val res = localized(ctx)
+    ensureChannel(ctx)
     val nm = NotificationManagerCompat.from(ctx)
-    nm.createNotificationChannel(NotificationChannel("pickup", res.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT))
     if (!nm.areNotificationsEnabled()) return
     val tap = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-    val n = NotificationCompat.Builder(ctx, "pickup")
+    val n = NotificationCompat.Builder(ctx, CHANNEL)
         .setSmallIcon(R.drawable.ic_launcher_foreground) // white-only vector, so it works as a status bar icon
         .setContentTitle(res.getString(R.string.app_name))
         .setContentText(text)
@@ -148,12 +194,11 @@ fun notify(ctx: Context, text: String) {
     }
 }
 
+/** Fetch only: never posts the reminder (the alarm does, see ReminderReceiver.kt). */
 class PickupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result {
-        // Work enqueued by the PoC has no date: fall back to today.
-        val date = inputData.getString(KEY_DATE)?.let(LocalDate::parse) ?: LocalDate.now(STOCKHOLM)
-        if (check(applicationContext, force = false, date) == null && runAttemptCount < 3) return Result.retry()
-        scheduleDaily(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE, after = date)
-        return Result.success()
+    override suspend fun doWork(): Result = when {
+        fetch(applicationContext) -> Result.success()
+        runAttemptCount < 5 -> Result.retry()
+        else -> Result.failure() // the alarm warns once the cache is 48h old
     }
 }

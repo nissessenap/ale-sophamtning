@@ -12,7 +12,8 @@ Android app that reminds you the evening before Ale kommun picks up your bins.
 - Holiday moves: pickups that Ale moves around red days are shown and reminded on the new date.
   In weeks with a red day but no published move, the app warns and reminds a day early.
 - Swedish and English (follows the system, or pick in *Om/About*). Light and dark theme.
-- No tracking, no analytics, no accounts. Only the `INTERNET` and `POST_NOTIFICATIONS` permissions.
+- No tracking, no analytics, no accounts, no backup. Only the `INTERNET`, `POST_NOTIFICATIONS` and
+  `RECEIVE_BOOT_COMPLETED` (re-arm the reminder after a restart; no prompt) permissions.
   The app talks to edp.ale.se (the public tömningskalender, see [docs/API.md](docs/API.md)) and GitHub.
 
 ## Holiday maintenance

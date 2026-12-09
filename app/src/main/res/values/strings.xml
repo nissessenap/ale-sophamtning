@@ -37,4 +37,7 @@
     <string name="notif_moved_hint">Flyttad p.g.a. helgdag – låt kärlet stå kvar tills det tömts.</string>
     <string name="notif_unverified_holiday">Helgvecka – hämtdagen kan ändras. Kontrollera på ale.se.</string>
     <string name="notif_nothing_tomorrow">Inget hämtas imorgon</string>
+    <string name="notif_check_failed">Kunde inte kontrollera schemat – titta på ale.se</string>
+    <string name="notif_blocked">Notiser är avstängda. Du får inga påminnelser om sophämtning.</string>
+    <string name="notif_open_settings">Slå på notiser</string>
 </resources>
