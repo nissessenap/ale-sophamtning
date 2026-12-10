@@ -91,15 +91,15 @@ fun parseBins(json: String, moves: Map<LocalDate, LocalDate> = emptyMap(), from:
         val s = arr.getJSONObject(i)
         val bt = s.optJSONObject("BinType")
         val size = if (bt == null) "" else
-            "${num(s.optDouble("NumberOfBins", 1.0))} st ${num(bt.optDouble("Size"))} ${bt.optString("Unit")} " +
-                bt.optString("ContainerType").lowercase()
+            "${num(s.optDouble("NumberOfBins", 1.0))} st ${num(bt.optDouble("Size"))} ${bt.str("Unit")} " +
+                bt.str("ContainerType").lowercase()
         // "YYYY-MM-DD" normally, "Jan 2027" for yearly slam (kept as text, never due).
-        val raw = s.optString("NextWastePickup")
-        val frequency = s.optString("WastePickupFrequency").trim()
+        val raw = s.str("NextWastePickup")
+        val frequency = s.str("WastePickupFrequency").trim()
         val original = isoDate(raw)?.let { nextOriginal(it, frequency, moves, from) }
         val movedTo = original?.let(moves::get)
         Bin(
-            type = s.optString("WasteType"),
+            type = s.str("WasteType"),
             next = (movedTo ?: original)?.toString() ?: raw,
             frequency = frequency,
             size = size.trim(),
@@ -108,6 +108,9 @@ fun parseBins(json: String, moves: Map<LocalDate, LocalDate> = emptyMap(), from:
         )
     }
 }
+
+/** optString, but JSON null is "": Android's org.json returns the text "null" there (the JVM test jar doesn't). */
+private fun JSONObject.str(key: String) = if (isNull(key)) "" else optString(key)
 
 private fun num(d: Double) = if (d.isNaN()) "?" else if (d % 1.0 == 0.0) d.toLong().toString() else d.toString().replace('.', ',')
 

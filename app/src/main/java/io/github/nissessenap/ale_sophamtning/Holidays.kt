@@ -26,10 +26,7 @@ fun parseHolidays(json: String): Holidays {
     return Holidays(LocalDate.parse(o.getString("updated")), m.keys().asSequence().associate { LocalDate.parse(it) to LocalDate.parse(m.getString(it)) })
 }
 
-/**
- * The holidays signing key from a PEM `PUBLIC KEY` block (`openssl pkey -pubout`), or null if [pem] isn't an
- * EC P-256 key. The committed placeholder asset parses to null, so nothing remote is accepted until the real key.
- */
+/** The holidays signing key from a PEM `PUBLIC KEY` block (`openssl pkey -pubout`), or null if [pem] isn't an EC P-256 key. */
 fun parsePublicKey(pem: String): PublicKey? = runCatching {
     val b64 = pem.substringAfter("-----BEGIN PUBLIC KEY-----", "").substringBefore("-----END PUBLIC KEY-----", "")
     KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getMimeDecoder().decode(b64)))

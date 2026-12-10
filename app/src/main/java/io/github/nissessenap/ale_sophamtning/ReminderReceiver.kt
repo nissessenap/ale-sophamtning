@@ -103,8 +103,12 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == ACTION_REMIND && prefs(ctx).contains("address")) {
             val date = intent.getStringExtra(KEY_DATE)?.let(LocalDate::parse) ?: LocalDate.now(STOCKHOLM)
+            val firstEver = !prefs(ctx).contains("lastEvening")
+            // First alarm right after setup with no cache yet (offline): the app already shows the error.
+            if (firstEver && fetchedAt(ctx) == null) fetchSoon(ctx)
             // ponytail: synchronous; a small file read and parse, well within onReceive's budget.
-            deliver(ctx, date, force = false)
+            // runCatching: a bug in deliver must not stop the re-arm below, or reminders stop for good.
+            else runCatching { deliver(ctx, date, force = false) }
             prefs(ctx).edit(commit = true) { putString("lastEvening", date.toString()) }
         }
         armAlarm(ctx)

@@ -19,6 +19,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -51,9 +53,8 @@ object Api {
     }
 }
 
-/** Ale's errors come back as HTTP 500 + an HTML "Runtime Error" page, never JSON, hence [requireJson]. */
-private suspend fun http(url: String, postBody: String? = null, requireJson: Boolean = true): String =
-    httpBytes(url, postBody, requireJson).toString(Charsets.UTF_8)
+/** Ale's errors come back as HTTP 500 + an HTML "Runtime Error" page, never JSON, hence [httpBytes] requires JSON. */
+private suspend fun http(url: String, postBody: String? = null): String = httpBytes(url, postBody).decodeToString()
 
 /** Follows redirects within https (GitHub release downloads redirect to release-assets.githubusercontent.com). */
 private suspend fun httpBytes(url: String, postBody: String? = null, requireJson: Boolean = true): ByteArray = withContext(Dispatchers.IO) {
@@ -80,16 +81,14 @@ private suspend fun httpBytes(url: String, postBody: String? = null, requireJson
 private const val HOLIDAYS_URL = "https://github.com/NissesSenap/ale-sophamtning/releases/download/holidays/holidays.json"
 
 /** Atomic replace, so a reader (the alarm) never sees half a file. */
-private fun writeAtomic(f: File, text: String) = writeAtomic(f, text.toByteArray())
-
 private fun writeAtomic(f: File, bytes: ByteArray) {
     val tmp = File(f.path + ".tmp")
     tmp.writeBytes(bytes)
-    tmp.renameTo(f)
+    if (!tmp.renameTo(f)) throw IOException("rename to $f failed")
 }
 
-/** Compiled-in public key for the signed holiday data; null while the asset is still the placeholder. */
-private fun holidaysKey(ctx: Context) = runCatching { parsePublicKey(ctx.assets.open("holidays.pub.pem").bufferedReader().use { it.readText() }) }.getOrNull()
+/** Compiled-in public key for the signed holiday data. */
+private fun holidaysKey(ctx: Context) = parsePublicKey(ctx.assets.open("holidays.pub.pem").bufferedReader().use { it.readText() })
 
 private fun bundledHolidays(ctx: Context) = runCatching { parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() }) }.getOrNull()
 
@@ -123,18 +122,21 @@ private suspend fun refreshHolidays(ctx: Context) = withContext(Dispatchers.IO) 
 /** Holiday moves from local data only: the verified cached download merged with the bundled asset. Never throws. */
 fun loadMoves(ctx: Context): Map<LocalDate, LocalDate> = mergeHolidays(bundledHolidays(ctx), cachedHolidays(ctx))
 
+private val fetchLock = Mutex()
+
 /**
  * Fetch the saved address's schedule into the cache: filesDir/schedule.json, plus fetch time and address in prefs.
- * Returns false on failure; the previous cache then stays in use.
+ * Returns false on failure; the previous cache then stays in use. Serialized: the app and the worker can both
+ * fetch, and an overlap could leave one address's schedule cached for another.
  */
-suspend fun fetch(ctx: Context): Boolean {
+suspend fun fetch(ctx: Context): Boolean = fetchLock.withLock {
     val address = prefs(ctx).getString("address", null) ?: return true
     refreshHolidays(ctx)
-    return try {
+    try {
         val json = Api.schedule(address)
         parseBins(json) // validate before caching (throws on Ale's HTML error page)
         withContext(Dispatchers.IO) {
-            writeAtomic(File(ctx.filesDir, "schedule.json"), json)
+            writeAtomic(File(ctx.filesDir, "schedule.json"), json.toByteArray())
             prefs(ctx).edit(commit = true) { putLong("fetchedAt", System.currentTimeMillis()); putString("cacheFor", address) }
         }
         true
@@ -171,7 +173,6 @@ fun schedulePeriodicFetch(ctx: Context, timeChanged: Boolean = false) {
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
         .build()
     val wm = WorkManager.getInstance(ctx)
-    wm.cancelUniqueWork("fetch") // the old every-6h job
     // UPDATE would keep the old enqueue time (and so the old window); a new time needs a fresh schedule.
     wm.enqueueUniquePeriodicWork("dailyFetch", if (timeChanged) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, req)
 }
