@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersion = "0.1.1" // x-release-please-version
+val appVersion = "1.0.0" // x-release-please-version
 android {
     namespace = "io.github.nissessenap.ale_sophamtning"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
