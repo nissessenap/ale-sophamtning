@@ -4,7 +4,7 @@ plugins {
     id("io.gitlab.arturbosch.detekt")
 }
 
-val appVersion = "1.0.0" // x-release-please-version
+val appVersion = "1.0.1" // x-release-please-version
 android {
     namespace = "io.github.nissessenap.ale_sophamtning"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -12,7 +12,7 @@ android {
         applicationId = "io.github.nissessenap.ale_sophamtning"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10000 // literal for F-Droid; release-please.yml keeps it in step with appVersion
+        versionCode = 10001 // literal for F-Droid; release-please.yml keeps it in step with appVersion
         versionName = appVersion
     }
     buildTypes {

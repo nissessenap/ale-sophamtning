@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/nissessenap/ale-sophamtning/compare/v1.0.0...v1.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** release Gradle dependency bumps ([#23](https://github.com/nissessenap/ale-sophamtning/issues/23)) ([e4cbf12](https://github.com/nissessenap/ale-sophamtning/commit/e4cbf12c9a00c58fc34984782badf22532460e07))
+* serialize fetches and harden reminder delivery ([#15](https://github.com/nissessenap/ale-sophamtning/issues/15)) ([54a0c3e](https://github.com/nissessenap/ale-sophamtning/commit/54a0c3ef7932cff72fc306c2b84c19001060133b))
+
 ## [1.0.0](https://github.com/nissessenap/ale-sophamtning/compare/v0.1.1...v1.0.0) (2026-12-10)
 
 
