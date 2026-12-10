@@ -103,12 +103,17 @@ fun App() {
     BackHandler(screen != "main", back)
     // Ask for POST_NOTIFICATIONS when it matters (address picked, test button), then run the action.
     var afterAsk by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val asker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { afterAsk?.invoke(); afterAsk = null }
+    val asker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        afterAsk?.invoke()
+        afterAsk = null
+    }
     val askThen = { action: () -> Unit ->
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             afterAsk = action
             asker.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else action()
+        } else {
+            action()
+        }
     }
     val title = when (screen) {
         "settings" -> R.string.settings
@@ -117,17 +122,17 @@ fun App() {
         else -> R.string.app_name
     }
     Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-            // ponytail: text buttons, not icons: material3 1.4 no longer ships material-icons-core.
-            if (screen == "main") TextButton({ screen = "settings" }) { Text(stringResource(R.string.settings)) }
-            else TextButton(back) { Text(stringResource(R.string.back)) }
-        }
+        TopBar(title, onMain = screen == "main", back) // back on main = open settings
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val a = address
             when {
                 screen == "settings" -> SettingsScreen(address, onOpen = { screen = it }, onTest = {
-                    askThen { scope.launch { val ok = fetch(ctx); deliver(ctx, LocalDate.now(STOCKHOLM), force = true, fetchFailed = !ok) } }
+                    askThen {
+                        scope.launch {
+                            val ok = fetch(ctx)
+                            deliver(ctx, LocalDate.now(STOCKHOLM), force = true, fetchFailed = !ok)
+                        }
+                    }
                 }) {
                     prefs(ctx).edit { remove("address") }
                     address = null
@@ -148,6 +153,15 @@ fun App() {
 }
 
 @Composable
+fun TopBar(title: Int, onMain: Boolean, onAction: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        // ponytail: text buttons, not icons: material3 1.4 no longer ships material-icons-core.
+        TextButton(onAction) { Text(stringResource(if (onMain) R.string.settings else R.string.back)) }
+    }
+}
+
+@Composable
 fun SettingsScreen(address: String?, onOpen: (String) -> Unit, onTest: () -> Unit, onChangeAddress: () -> Unit) {
     val ctx = LocalContext.current
     var time by remember { mutableStateOf(notifyTime(ctx)) }
@@ -162,14 +176,18 @@ fun SettingsScreen(address: String?, onOpen: (String) -> Unit, onTest: () -> Uni
     OutlinedButton(
         onClick = {
             TimePickerDialog(ctx, { _, h, m ->
-                prefs(ctx).edit { putInt("hour", h); putInt("minute", m) }
+                prefs(ctx).edit {
+                    putInt("hour", h)
+                    putInt("minute", m)
+                }
                 time = notifyTime(ctx)
                 armAlarm(ctx)
                 schedulePeriodicFetch(ctx, timeChanged = true)
                 fetchSoon(ctx)
             }, time.hour, time.minute, true).show()
         },
-        shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp),
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.heightIn(min = 44.dp),
     ) { Text(stringResource(R.string.notify_time, time.toString())) }
     Text(stringResource(R.string.language), style = heading)
     Row {
@@ -188,8 +206,10 @@ fun SettingsScreen(address: String?, onOpen: (String) -> Unit, onTest: () -> Uni
             }
         }
     }
-    if (address != null) Button(onTest, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
-        Text(stringResource(R.string.test_notification))
+    if (address != null) {
+        Button(onTest, shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 44.dp)) {
+            Text(stringResource(R.string.test_notification))
+        }
     }
     Column {
         HorizontalDivider()
@@ -208,7 +228,9 @@ fun AboutScreen() {
         Text(stringResource(R.string.holiday_disclaimer), fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.about_holiday_check))
         Text(stringResource(R.string.about_privacy))
-        TextButton({ uri.openUri("https://github.com/NissesSenap/ale-sophamtning") }) { Text(stringResource(R.string.source_code)) }
+        TextButton({
+            uri.openUri("https://github.com/NissesSenap/ale-sophamtning")
+        }) { Text(stringResource(R.string.source_code)) }
     }
 }
 
@@ -218,7 +240,9 @@ fun LicensesScreen() {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.licenses_app))
         Text(stringResource(R.string.licenses_deps), style = MaterialTheme.typography.bodySmall)
-        TextButton({ uri.openUri("https://www.apache.org/licenses/LICENSE-2.0") }) { Text(stringResource(R.string.licenses_link)) }
+        TextButton({
+            uri.openUri("https://www.apache.org/licenses/LICENSE-2.0")
+        }) { Text(stringResource(R.string.licenses_link)) }
     }
 }
 
@@ -229,14 +253,27 @@ fun SearchScreen(onPick: (String) -> Unit) {
     var error by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(query) { // restarted on every keystroke = debounce
         error = null
-        if (query.trim().length < 3) { hits = emptyList(); return@LaunchedEffect }
+        if (query.trim().length < 3) {
+            hits = emptyList()
+            return@LaunchedEffect
+        }
         delay(600)
-        hits = try { Api.search(query.trim()) } catch (e: CancellationException) { throw e } catch (_: Exception) { error = R.string.search_failed; emptyList() }
+        hits = try {
+            Api.search(query.trim())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = R.string.search_failed
+            emptyList()
+        }
     }
     OutlinedTextField(
-        value = query, onValueChange = { query = it },
+        value = query,
+        onValueChange = { query = it },
         label = { Text(stringResource(R.string.search_label)) },
-        singleLine = true, shape = RoundedCornerShape(32.dp), modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth(),
     )
     error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
     LazyColumn {
@@ -334,8 +371,10 @@ private val Type = Typography(
     titleMedium = base.titleMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold),
 )
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(3.dp), small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(10.dp), large = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(3.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(16.dp),
 )
 
 @Composable

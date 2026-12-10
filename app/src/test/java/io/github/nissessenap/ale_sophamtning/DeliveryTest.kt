@@ -54,13 +54,15 @@ class DeliveryTest {
         assertEquals(ZonedDateTime.of(d("2027-03-28"), seven, sthlm).toInstant(), at.toInstant())
     }
 
-    private val str = { id: Int, arg: String -> when (id) {
-        R.string.notif_tomorrow -> "tomorrow($arg)"
-        R.string.notif_check_failed -> "failed"
-        R.string.notif_nothing_tomorrow -> "nothing"
-        R.string.address_not_found -> "gone"
-        else -> "other"
-    } }
+    private val str = { id: Int, arg: String ->
+        when (id) {
+            R.string.notif_tomorrow -> "tomorrow($arg)"
+            R.string.notif_check_failed -> "failed"
+            R.string.notif_nothing_tomorrow -> "nothing"
+            R.string.address_not_found -> "gone"
+            else -> "other"
+        }
+    }
     private val due = Outcome.Due(Reminder(listOf("Glas"), emptyList(), false))
 
     @Test fun evening() {

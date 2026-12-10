@@ -9,10 +9,10 @@ import java.security.spec.X509EncodedKeySpec
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Base64
-import kotlin.math.abs
 import java.time.temporal.TemporalAdjusters.nextOrSame
 import java.time.temporal.TemporalAdjusters.previousOrSame
+import java.util.Base64
+import kotlin.math.abs
 
 // Pure logic (docs/HOLIDAYS.md): Ale's published holiday moves, plus a computed red-day list as a safety net.
 
@@ -23,7 +23,12 @@ data class Holidays(val updated: LocalDate, val moves: Map<LocalDate, LocalDate>
 fun parseHolidays(json: String): Holidays {
     val o = JSONObject(json)
     val m = o.getJSONObject("moves")
-    return Holidays(LocalDate.parse(o.getString("updated")), m.keys().asSequence().associate { LocalDate.parse(it) to LocalDate.parse(m.getString(it)) })
+    return Holidays(
+        LocalDate.parse(o.getString("updated")),
+        m.keys().asSequence().associate {
+            LocalDate.parse(it) to LocalDate.parse(m.getString(it))
+        }
+    )
 }
 
 /** The holidays signing key from a PEM `PUBLIC KEY` block (`openssl pkey -pubout`), or null if [pem] isn't an EC P-256 key. */
@@ -34,13 +39,20 @@ fun parsePublicKey(pem: String): PublicKey? = runCatching {
 
 /** SHA256withECDSA over the exact bytes; [sig] is DER, as `openssl dgst -sha256 -sign` writes it. */
 fun verifySignature(data: ByteArray, sig: ByteArray, key: PublicKey?): Boolean = key != null && runCatching {
-    Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(data); verify(sig) }
+    Signature.getInstance("SHA256withECDSA").run {
+        initVerify(key)
+        update(data)
+        verify(sig)
+    }
 }.getOrDefault(false)
 
 /** Signed holidays.json bytes (download or cache), verified BEFORE parsing. Null if unsigned, tampered or malformed. */
 fun verifiedHolidays(data: ByteArray?, sig: ByteArray?, key: PublicKey?): Holidays? =
-    if (data == null || sig == null || !verifySignature(data, sig, key)) null
-    else runCatching { parseHolidays(data.toString(Charsets.UTF_8)) }.getOrNull()
+    if (data == null || sig == null || !verifySignature(data, sig, key)) {
+        null
+    } else {
+        runCatching { parseHolidays(data.toString(Charsets.UTF_8)) }.getOrNull()
+    }
 
 /**
  * A download worth caching: validly signed, parseable, and not older than any [current] source (bundled, cache).
@@ -60,7 +72,9 @@ fun mergeHolidays(vararg sources: Holidays?): Map<LocalDate, LocalDate> =
 
 /** Anonymous Gregorian (Meeus/Jones/Butcher) computus. */
 fun easter(y: Int): LocalDate {
-    val a = y % 19; val b = y / 100; val c = y % 100
+    val a = y % 19
+    val b = y / 100
+    val c = y % 100
     val h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
     val l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7
     val m = (a + 11 * h + 22 * l) / 451
