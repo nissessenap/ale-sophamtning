@@ -6,11 +6,11 @@ plugins {
 val appVersion = "0.1.1" // x-release-please-version
 android {
     namespace = "io.github.nissessenap.alesopor"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "io.github.nissessenap.alesopor"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 101 // literal for F-Droid; release-please.yml keeps it in step with appVersion
         versionName = appVersion
     }
@@ -36,10 +36,9 @@ appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
 }
 
 dependencies {
-    // Pinned to versions that compile against SDK 36 (newer ones need compileSdk 37).
-    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation(platform("androidx.compose:compose-bom:2026.06.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
