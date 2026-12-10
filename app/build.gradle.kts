@@ -5,10 +5,10 @@ plugins {
 
 val appVersion = "0.1.1" // x-release-please-version
 android {
-    namespace = "io.github.nissessenap.alesopor"
+    namespace = "io.github.nissessenap.ale_sophamtning"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "io.github.nissessenap.alesopor"
+        applicationId = "io.github.nissessenap.ale_sophamtning"
         minSdk = 26
         targetSdk = 37
         versionCode = 101 // literal for F-Droid; release-please.yml keeps it in step with appVersion

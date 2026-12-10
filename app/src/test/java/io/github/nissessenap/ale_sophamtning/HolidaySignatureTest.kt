@@ -1,4 +1,4 @@
-package io.github.nissessenap.alesopor
+package io.github.nissessenap.ale_sophamtning
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
