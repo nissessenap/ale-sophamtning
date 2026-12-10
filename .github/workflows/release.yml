@@ -66,10 +66,9 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       # Community tier (free) covers PUBLIC repos only; see docs/RELEASING.md.
-      # Audit mode until a real run confirms the endpoint list; then switch to block.
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
           allowed-endpoints: >
             github.com:443
             api.github.com:443
