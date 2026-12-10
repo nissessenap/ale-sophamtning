@@ -25,4 +25,4 @@ jobs:
           java-version: "21"
           cache: gradle
       - run: python3 -I -m unittest discover scripts
-      - run: ./gradlew testDebugUnitTest
+      - run: ./gradlew detekt testDebugUnitTest

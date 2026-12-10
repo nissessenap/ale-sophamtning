@@ -27,9 +27,12 @@ class HolidaysTest {
     }
 
     @Test fun mergeNewerWinsAndKeepsBoth() {
-        val bundled = Holidays(d("2026-12-02"), mapOf(d("2026-12-21") to d("2026-12-20"), d("2026-12-22") to d("2026-12-20")))
-        val cache = Holidays(d("2027-03-01"), mapOf(d("2026-12-22") to d("2026-12-21"), d("2027-03-29") to d("2027-03-28")))
-        val expected = mapOf(d("2026-12-21") to d("2026-12-20"), d("2026-12-22") to d("2026-12-21"), d("2027-03-29") to d("2027-03-28"))
+        val bundled =
+            Holidays(d("2026-12-02"), mapOf(d("2026-12-21") to d("2026-12-20"), d("2026-12-22") to d("2026-12-20")))
+        val cache =
+            Holidays(d("2027-03-01"), mapOf(d("2026-12-22") to d("2026-12-21"), d("2027-03-29") to d("2027-03-28")))
+        val expected =
+            mapOf(d("2026-12-21") to d("2026-12-20"), d("2026-12-22") to d("2026-12-21"), d("2027-03-29") to d("2027-03-28"))
         assertEquals(expected, mergeHolidays(cache, bundled))
         assertEquals(expected, mergeHolidays(bundled, cache))
         // A stale cache from before an app update must not override newer bundled data.
@@ -45,11 +48,14 @@ class HolidaysTest {
     }
 
     @Test fun mergeDropsImplausibleMoves() {
-        val h = Holidays(d("2026-12-02"), mapOf(
-            d("2026-12-21") to d("2026-12-14"), // 7 days: kept
-            d("2026-12-22") to d("2026-12-14"), // 8 days: typo
-            d("2026-12-23") to d("2027-12-21"), // wrong year
-        ))
+        val h = Holidays(
+            d("2026-12-02"),
+            mapOf(
+                d("2026-12-21") to d("2026-12-14"), // 7 days: kept
+                d("2026-12-22") to d("2026-12-14"), // 8 days: typo
+                d("2026-12-23") to d("2027-12-21"), // wrong year
+            )
+        )
         assertEquals(mapOf(d("2026-12-21") to d("2026-12-14")), mergeHolidays(h))
         // A bad entry in a newer source doesn't wipe a good older one.
         val older = Holidays(d("2026-12-01"), mapOf(d("2026-12-22") to d("2026-12-20")))

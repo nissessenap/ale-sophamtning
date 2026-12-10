@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.security.KeyPair
@@ -19,10 +18,17 @@ class HolidaySignatureTest {
     private fun d(s: String) = LocalDate.parse(s)
 
     // TEST-ONLY keys, generated per run. The real key never leaves the `holidays` GitHub environment.
-    private fun keyPair(): KeyPair = KeyPairGenerator.getInstance("EC").run { initialize(ECGenParameterSpec("secp256r1")); generateKeyPair() }
+    private fun keyPair(): KeyPair = KeyPairGenerator.getInstance("EC").run {
+        initialize(ECGenParameterSpec("secp256r1"))
+        generateKeyPair()
+    }
     private val keys = keyPair()
     private fun sign(data: ByteArray, key: PrivateKey = keys.private): ByteArray =
-        Signature.getInstance("SHA256withECDSA").run { initSign(key); update(data); sign() }
+        Signature.getInstance("SHA256withECDSA").run {
+            initSign(key)
+            update(data)
+            sign()
+        }
     private fun pem(kp: KeyPair) =
         "-----BEGIN PUBLIC KEY-----\n" + Base64.getMimeEncoder().encodeToString(kp.public.encoded) + "\n-----END PUBLIC KEY-----\n"
 
@@ -33,7 +39,10 @@ class HolidaySignatureTest {
         assertNotNull(parsePublicKey(pem(keys)))
         assertNull(parsePublicKey(""))
         assertNull(parsePublicKey("-----BEGIN PUBLIC KEY-----\nnot base64 at all\n-----END PUBLIC KEY-----\n"))
-        val rsa = KeyPairGenerator.getInstance("RSA").run { initialize(2048); generateKeyPair() }
+        val rsa = KeyPairGenerator.getInstance("RSA").run {
+            initialize(2048)
+            generateKeyPair()
+        }
         assertNull("only P-256", parsePublicKey(pem(rsa)))
     }
 

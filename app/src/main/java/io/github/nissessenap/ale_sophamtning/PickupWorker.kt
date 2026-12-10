@@ -88,9 +88,15 @@ private fun writeAtomic(f: File, bytes: ByteArray) {
 }
 
 /** Compiled-in public key for the signed holiday data. */
-private fun holidaysKey(ctx: Context) = parsePublicKey(ctx.assets.open("holidays.pub.pem").bufferedReader().use { it.readText() })
+private fun holidaysKey(ctx: Context) = parsePublicKey(
+    ctx.assets.open("holidays.pub.pem").bufferedReader().use {
+        it.readText()
+    }
+)
 
-private fun bundledHolidays(ctx: Context) = runCatching { parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() }) }.getOrNull()
+private fun bundledHolidays(ctx: Context) = runCatching {
+    parseHolidays(ctx.assets.open("holidays.json").bufferedReader().use { it.readText() })
+}.getOrNull()
 
 /** The cached download, re-verified on every load: a cache file without a valid signature is ignored. */
 private fun cachedHolidays(ctx: Context) = runCatching {
@@ -137,7 +143,10 @@ suspend fun fetch(ctx: Context): Boolean = fetchLock.withLock {
         parseBins(json) // validate before caching (throws on Ale's HTML error page)
         withContext(Dispatchers.IO) {
             writeAtomic(File(ctx.filesDir, "schedule.json"), json.toByteArray())
-            prefs(ctx).edit(commit = true) { putLong("fetchedAt", System.currentTimeMillis()); putString("cacheFor", address) }
+            prefs(ctx).edit(commit = true) {
+                putLong("fetchedAt", System.currentTimeMillis())
+                putString("cacheFor", address)
+            }
         }
         true
     } catch (e: CancellationException) {
@@ -149,8 +158,11 @@ suspend fun fetch(ctx: Context): Boolean = fetchLock.withLock {
 
 /** When the cache for the saved address was fetched; null if there is none (or it is for another address). */
 fun fetchedAt(ctx: Context): Instant? = prefs(ctx).run {
-    if (!contains("fetchedAt") || getString("cacheFor", null) != getString("address", null)) null
-    else Instant.ofEpochMilli(getLong("fetchedAt", 0))
+    if (!contains("fetchedAt") || getString("cacheFor", null) != getString("address", null)) {
+        null
+    } else {
+        Instant.ofEpochMilli(getLong("fetchedAt", 0))
+    }
 }
 
 /** The cached schedule for the saved address, holiday-shifted and projected from [from]; null if there is none. */

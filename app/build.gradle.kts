@@ -1,9 +1,10 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.gitlab.arturbosch.detekt")
 }
 
-val appVersion = "1.0.0" // x-release-please-version
+val appVersion = "1.0.1" // x-release-please-version
 android {
     namespace = "io.github.nissessenap.ale_sophamtning"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -11,7 +12,7 @@ android {
         applicationId = "io.github.nissessenap.ale_sophamtning"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10000 // literal for F-Droid; release-please.yml keeps it in step with appVersion
+        versionCode = 10001 // literal for F-Droid; release-please.yml keeps it in step with appVersion
         versionName = appVersion
     }
     buildTypes {
@@ -42,5 +43,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814") // real org.json; android.jar only has stubs on the JVM
+    testImplementation("org.json:json:20260814")
+    detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8") // real org.json; android.jar only has stubs on the JVM
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt.yml"))
 }
