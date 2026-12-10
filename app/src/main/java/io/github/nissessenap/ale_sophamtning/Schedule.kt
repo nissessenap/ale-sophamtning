@@ -17,8 +17,8 @@ val STOCKHOLM: ZoneId = ZoneId.of("Europe/Stockholm")
 private val PICKUP_DEADLINE: LocalTime = LocalTime.of(6, 0)
 
 /**
- * [next] is already holiday-shifted when [moved] is true (and, for weekly bins, past moved dates are skipped). [unverifiedHoliday]: the pickup week has a red day
- * but no published override covers this date, so it may move earlier.
+ * [next] is already holiday-shifted when [moved] is true (and, for weekly bins, past moved dates are skipped).
+ * [unverifiedHoliday]: the pickup week has a red day but no published override covers this date, so it may move earlier.
  */
 data class Bin(
     val type: String,
@@ -120,14 +120,20 @@ private fun num(d: Double) = if (d.isNaN()) "?" else if (d % 1.0 == 0.0) d.toLon
  * Tue–Fri by up to 2 days (jul 2026).
  */
 fun reminderFor(bins: List<Bin>, remindDate: LocalDate, now: ZonedDateTime): Outcome {
-    if (bins.isEmpty()) return Outcome.AddressNotFound
     val tomorrow = remindDate.plusDays(1)
-    if (!now.isBefore(ZonedDateTime.of(tomorrow, PICKUP_DEADLINE, STOCKHOLM))) return Outcome.TooLate
     val due = bins.filter { b -> b.date.let { it == tomorrow || (b.unverifiedHoliday && it != null && it in tomorrow..tomorrow.plusDays(2)) } }
-    if (due.isEmpty()) return Outcome.NothingDue
     val (unverified, certain) = due.partition { it.unverifiedHoliday }
-    val today = !now.isBefore(tomorrow.atStartOfDay(STOCKHOLM))
-    return Outcome.Due(Reminder(certain.map { it.type }.distinct(), unverified.map { it.type }.distinct(), due.any { it.moved }, today))
+    return when {
+        bins.isEmpty() -> Outcome.AddressNotFound
+        !now.isBefore(ZonedDateTime.of(tomorrow, PICKUP_DEADLINE, STOCKHOLM)) -> Outcome.TooLate
+        due.isEmpty() -> Outcome.NothingDue
+        else -> Outcome.Due(
+            Reminder(
+                certain.map { it.type }.distinct(), unverified.map { it.type }.distinct(), due.any { it.moved },
+                today = !now.isBefore(tomorrow.atStartOfDay(STOCKHOLM)),
+            )
+        )
+    }
 }
 
 /**

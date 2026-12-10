@@ -231,7 +231,13 @@ fun SearchScreen(onPick: (String) -> Unit) {
         error = null
         if (query.trim().length < 3) { hits = emptyList(); return@LaunchedEffect }
         delay(600)
-        hits = try { Api.search(query.trim()) } catch (e: CancellationException) { throw e } catch (_: Exception) { error = R.string.search_failed; emptyList() }
+        hits = try {
+            Api.search(query.trim())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = R.string.search_failed; emptyList()
+        }
     }
     OutlinedTextField(
         value = query, onValueChange = { query = it },
