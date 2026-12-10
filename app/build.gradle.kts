@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "io.github.nissessenap.alesopor"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 101 // literal for F-Droid; release-please.yml keeps it in step with appVersion
         versionName = appVersion
     }
