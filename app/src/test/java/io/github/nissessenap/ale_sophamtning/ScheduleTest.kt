@@ -25,6 +25,7 @@ class ScheduleTest {
     private val sthlm = ZoneId.of("Europe/Stockholm")
     private fun d(s: String) = LocalDate.parse(s)
     private fun at(date: String, h: Int, m: Int = 0, zone: ZoneId = sthlm) = ZonedDateTime.of(d(date), LocalTime.of(h, m), zone)
+
     /** Evening reminder run on time at 19:00 for [date]. */
     private fun eve(bins: List<Bin>, date: String) = reminderFor(bins, d(date), at(date, 19))
     private fun due(vararg types: String, moved: Boolean = false, unverified: Boolean = false, today: Boolean = false) =
@@ -54,14 +55,16 @@ class ScheduleTest {
 
     @Test fun formatsReminder() {
         // Fake resources: key name plus the argument, so the test checks which strings are combined.
-        val str = { id: Int, arg: String -> when (id) {
-            R.string.notif_tomorrow -> "tomorrow($arg)"
-            R.string.notif_today -> "today($arg)"
-            R.string.notif_soon -> "soon($arg)"
-            R.string.notif_moved_hint -> "moved"
-            R.string.notif_unverified_holiday -> "unverified"
-            else -> error("unexpected $id")
-        } }
+        val str = { id: Int, arg: String ->
+            when (id) {
+                R.string.notif_tomorrow -> "tomorrow($arg)"
+                R.string.notif_today -> "today($arg)"
+                R.string.notif_soon -> "soon($arg)"
+                R.string.notif_moved_hint -> "moved"
+                R.string.notif_unverified_holiday -> "unverified"
+                else -> error("unexpected $id")
+            }
+        }
         val none = emptyList<String>()
         assertEquals("tomorrow(Restavfall, Matavfall)", reminderText(Reminder(listOf("Restavfall", "Matavfall"), none, false), str))
         assertEquals("tomorrow(Matavfall) moved", reminderText(Reminder(listOf("Matavfall"), none, true), str))
@@ -143,8 +146,11 @@ class ScheduleTest {
 
     @Test fun certainPickupsAreNotDowngradedByUnverifiedOnes() {
         // Evening Sat 19 Dec, no override table: Sun 20 (W51) is certain, Tue 22 (jul week) may move.
-        val bins = parseBins("""{"RhServices":[{"WasteType":"Mat","NextWastePickup":"2026-12-20"},
-            {"WasteType":"Glas","NextWastePickup":"2026-12-22"}]}""")
+        val bins =
+            parseBins(
+                """{"RhServices":[{"WasteType":"Mat","NextWastePickup":"2026-12-20"},
+            {"WasteType":"Glas","NextWastePickup":"2026-12-22"}]}"""
+            )
         assertEquals(Outcome.Due(Reminder(listOf("Mat"), listOf("Glas"), false)), eve(bins, "2026-12-19"))
     }
 

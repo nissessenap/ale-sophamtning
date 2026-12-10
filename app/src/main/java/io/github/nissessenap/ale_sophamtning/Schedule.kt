@@ -42,6 +42,7 @@ sealed interface Outcome {
     /** The saved address returned zero services: ask the user to search again ("adressen hittades inte"). */
     data object AddressNotFound : Outcome
     data object NothingDue : Outcome
+
     /** The run was so late that tomorrow's pickup has already started. */
     data object TooLate : Outcome
     data class Due(val reminder: Reminder) : Outcome
@@ -63,7 +64,9 @@ private val DAY_ABBR = listOf("mån", "tis", "ons", "tor", "fre", "lör", "sön"
 /** Weekdays named in a frequency text: "Varje vecka, mån ons fre", "Torsdag jämn vecka, helår.". */
 fun pickupDays(frequency: String): Set<DayOfWeek> =
     frequency.lowercase().split(Regex("""[^\p{L}]+""")).mapNotNull { w ->
-        DAY_ABBR.indexOfFirst { w == it || (w.startsWith(it) && w.endsWith("dag")) }.takeIf { it >= 0 }?.let { DayOfWeek.of(it + 1) }
+        DAY_ABBR.indexOfFirst {
+            w == it || (w.startsWith(it) && w.endsWith("dag"))
+        }.takeIf { it >= 0 }?.let { DayOfWeek.of(it + 1) }
     }.toSet()
 
 /**
@@ -90,9 +93,12 @@ fun parseBins(json: String, moves: Map<LocalDate, LocalDate> = emptyMap(), from:
     return List(arr.length()) { i ->
         val s = arr.getJSONObject(i)
         val bt = s.optJSONObject("BinType")
-        val size = if (bt == null) "" else
+        val size = if (bt == null) {
+            ""
+        } else {
             "${num(s.optDouble("NumberOfBins", 1.0))} st ${num(bt.optDouble("Size"))} ${bt.str("Unit")} " +
                 bt.str("ContainerType").lowercase()
+        }
         // "YYYY-MM-DD" normally, "Jan 2027" for yearly slam (kept as text, never due).
         val raw = s.str("NextWastePickup")
         val frequency = s.str("WastePickupFrequency").trim()
@@ -121,7 +127,11 @@ private fun num(d: Double) = if (d.isNaN()) "?" else if (d % 1.0 == 0.0) d.toLon
  */
 fun reminderFor(bins: List<Bin>, remindDate: LocalDate, now: ZonedDateTime): Outcome {
     val tomorrow = remindDate.plusDays(1)
-    val due = bins.filter { b -> b.date.let { it == tomorrow || (b.unverifiedHoliday && it != null && it in tomorrow..tomorrow.plusDays(2)) } }
+    val due = bins.filter { b ->
+        b.date.let {
+            it == tomorrow || (b.unverifiedHoliday && it != null && it in tomorrow..tomorrow.plusDays(2))
+        }
+    }
     val (unverified, certain) = due.partition { it.unverifiedHoliday }
     return when {
         bins.isEmpty() -> Outcome.AddressNotFound
@@ -129,7 +139,9 @@ fun reminderFor(bins: List<Bin>, remindDate: LocalDate, now: ZonedDateTime): Out
         due.isEmpty() -> Outcome.NothingDue
         else -> Outcome.Due(
             Reminder(
-                certain.map { it.type }.distinct(), unverified.map { it.type }.distinct(), due.any { it.moved },
+                certain.map { it.type }.distinct(),
+                unverified.map { it.type }.distinct(),
+                due.any { it.moved },
                 today = !now.isBefore(tomorrow.atStartOfDay(STOCKHOLM)),
             )
         )
@@ -144,12 +156,18 @@ fun reminderFor(bins: List<Bin>, remindDate: LocalDate, now: ZonedDateTime): Out
 fun reminderText(r: Reminder, str: (id: Int, arg: String) -> String): String {
     // "Plast,Papp" is one two-compartment bin: its comma must not read as a list separator.
     fun join(types: List<String>) = types.joinToString(", ") { it.replace(Regex("""\s*,\s*"""), " & ") }
-    val certain = if (r.certain.isEmpty()) null else
+    val certain = if (r.certain.isEmpty()) {
+        null
+    } else {
         str(if (r.today) R.string.notif_today else R.string.notif_tomorrow, join(r.certain)) +
             if (r.moved) " " + str(R.string.notif_moved_hint, "") else ""
+    }
     // ponytail: one wording for "maybe tomorrow, maybe in two days" instead of splitting the list by day.
-    val soon = if (r.unverified.isEmpty()) null else
+    val soon = if (r.unverified.isEmpty()) {
+        null
+    } else {
         str(R.string.notif_soon, join(r.unverified)) + " " + str(R.string.notif_unverified_holiday, "")
+    }
     return listOfNotNull(certain, soon).joinToString("\n")
 }
 

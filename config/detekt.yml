@@ -14,3 +14,12 @@ style:
 complexity:
   TooManyFunctions:
     thresholdInFiles: 25
+formatting: # ktlint; fix with ./gradlew detekt --auto-correct
+  MaximumLineLength:
+    maxLineLength: 160
+  ArgumentListWrapping:
+    maxLineLength: 160
+  ParameterListWrapping:
+    maxLineLength: 160
+  PackageName:
+    active: false # naming>PackageNaming covers it

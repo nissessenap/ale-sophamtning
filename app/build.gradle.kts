@@ -43,7 +43,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814") // real org.json; android.jar only has stubs on the JVM
+    testImplementation("org.json:json:20260814")
+    detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8") // real org.json; android.jar only has stubs on the JVM
 }
 
 detekt {

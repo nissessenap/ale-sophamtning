@@ -45,7 +45,9 @@ fun dailyFetchDelay(now: ZonedDateTime, time: LocalTime): Duration {
     val earliest = now.plus(Duration.ofHours(24).minus(FETCH_FLEX))
     val opens = time.minus(FETCH_LEAD).minus(FETCH_FLEX)
     val day = earliest.withZoneSameInstant(STOCKHOLM).toLocalDate()
-    val start = ZonedDateTime.of(day, opens, STOCKHOLM).let { if (it.isBefore(earliest)) ZonedDateTime.of(day.plusDays(1), opens, STOCKHOLM) else it }
+    val start = ZonedDateTime.of(day, opens, STOCKHOLM).let {
+        if (it.isBefore(earliest)) ZonedDateTime.of(day.plusDays(1), opens, STOCKHOLM) else it
+    }
     return Duration.between(earliest, start)
 }
 
@@ -105,10 +107,13 @@ class ReminderReceiver : BroadcastReceiver() {
             val date = intent.getStringExtra(KEY_DATE)?.let(LocalDate::parse) ?: LocalDate.now(STOCKHOLM)
             val firstEver = !prefs(ctx).contains("lastEvening")
             // First alarm right after setup with no cache yet (offline): the app already shows the error.
-            if (firstEver && fetchedAt(ctx) == null) fetchSoon(ctx)
-            // ponytail: synchronous; a small file read and parse, well within onReceive's budget.
+            if (firstEver && fetchedAt(ctx) == null) {
+                fetchSoon(ctx)
+            } // ponytail: synchronous; a small file read and parse, well within onReceive's budget.
             // runCatching: a bug in deliver must not stop the re-arm below, or reminders stop for good.
-            else runCatching { deliver(ctx, date, force = false) }
+            else {
+                runCatching { deliver(ctx, date, force = false) }
+            }
             prefs(ctx).edit(commit = true) { putString("lastEvening", date.toString()) }
         }
         armAlarm(ctx)
