@@ -20,9 +20,6 @@ and deleting them is admins only.
 release-please and the [holidays bot](../.github/workflows/holidays.yml) use a GitHub App token (environment
 `bot`), since PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows.
 
-> harden-runner still runs in `audit` mode. Check a release run's insights and switch `egress-policy` to
-> `block`.
-
 ## One-time: the upload key
 
 Create a PKCS12 keystore **outside the repo**. PKCS12 has one password for store and key, so you only need
