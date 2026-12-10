@@ -23,4 +23,5 @@ updates:
       gradle:
         patterns: ["*"]
     commit-message:
-      prefix: build
+      prefix: fix
+      include: scope
