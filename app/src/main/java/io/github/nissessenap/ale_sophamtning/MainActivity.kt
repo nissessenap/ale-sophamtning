@@ -1,4 +1,4 @@
-package io.github.nissessenap.alesopor
+package io.github.nissessenap.ale_sophamtning
 
 import android.Manifest
 import android.app.Activity

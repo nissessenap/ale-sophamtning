@@ -1,4 +1,4 @@
-package io.github.nissessenap.alesopor
+package io.github.nissessenap.ale_sophamtning
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -84,7 +84,7 @@ fun deliver(ctx: Context, remindDate: LocalDate, force: Boolean, fetchFailed: Bo
     if (needsRefetch(fetchedAt, now.toInstant())) fetchSoon(ctx)
 }
 
-private const val ACTION_REMIND = "io.github.nissessenap.alesopor.REMIND"
+private const val ACTION_REMIND = "io.github.nissessenap.ale_sophamtning.REMIND"
 private const val KEY_DATE = "remindDate"
 
 /** (Re-)arm the one pending alarm. Idempotent: call it whenever anything changes. */
