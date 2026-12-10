@@ -14,9 +14,8 @@ tag push runs [release.yml](../.github/workflows/release.yml) (also runnable by 
    and appends the signing-certificate fingerprint to its notes. It runs no repo
    code, so a malicious Gradle plugin or dependency in `build` never sees the key.
 
-There is no approval click. The `v*` tag ruleset blocks updating and deleting tags (admins excepted) but not
-creating them, so release-please can. Trade-off: any workflow with `contents: write` can create a release
-tag.
+There is no approval click. Only the bot app (release-please) may create `v*` tags, admins included; updating
+and deleting them is admins only.
 
 release-please and the [holidays bot](../.github/workflows/holidays.yml) use a GitHub App token (environment
 `bot`), since PRs, pushes and tags made with `GITHUB_TOKEN` trigger no workflows.

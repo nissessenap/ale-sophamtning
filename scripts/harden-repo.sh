@@ -11,6 +11,7 @@ REPO="${1:-NissesSenap/ale-sophamtning}"
 # Required status checks = workflow job ids (check run names). Keep in sync with .github/workflows.
 REQUIRED_CHECKS=(test lint-workflows)
 GITHUB_ACTIONS_APP_ID=15368 # checks must come from GitHub Actions, not any app that can post a status
+BOT_APP_ID=6140930 # ale-sophamtning-bot-4106: release-please creates the v* tags through it
 
 FAILED=()
 say() { printf '\n==> %s\n' "$*"; }
@@ -65,8 +66,7 @@ BRANCH_RULESET="$(jq -n --argjson checks "$CHECKS_JSON" '{
 }')"
 upsert_ruleset "main" "$BRANCH_RULESET"
 
-say "Tag ruleset for v* (create: anyone with write; update/delete: admins only)"
-# Creation stays unrestricted so release-please (via the bot app) can create tags. See docs/RELEASING.md.
+say "Tag ruleset for v* (update/delete: admins only)"
 TAG_RULESET="$(jq -n '{
   name: "release-tags",
   target: "tag",
@@ -76,6 +76,17 @@ TAG_RULESET="$(jq -n '{
   rules: [ { type: "update" }, { type: "deletion" }, { type: "non_fast_forward" } ]
 }')"
 upsert_ruleset "release-tags" "$TAG_RULESET"
+
+say "Tag ruleset for v* (create: the bot app only, no admin bypass)"
+TAG_CREATE_RULESET="$(jq -n --argjson app "$BOT_APP_ID" '{
+  name: "release-tags-create",
+  target: "tag",
+  enforcement: "active",
+  conditions: { ref_name: { include: ["refs/tags/v*"], exclude: [] } },
+  bypass_actors: [ { actor_id: $app, actor_type: "Integration", bypass_mode: "always" } ],
+  rules: [ { type: "creation" } ]
+}')"
+upsert_ruleset "release-tags-create" "$TAG_CREATE_RULESET"
 
 # ---------------------------------------------------------------------------------------------------------
 # No required reviewers: the deployment policies and the tag/branch rulesets gate these environments.
