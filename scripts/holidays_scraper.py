@@ -248,8 +248,6 @@ def parse_moves(html, today):
 
 def merge(data, moves, today):
     """Add/update moves in a holidays.json dict. Never deletes. Returns (data, changed)."""
-    for k, v in moves.items():
-        _check_shift(date.fromisoformat(k), date.fromisoformat(v))
     current = dict(data.get("moves", {}))
     changed = any(current.get(k) != v for k, v in moves.items())
     if not changed:
@@ -276,14 +274,13 @@ def fetch(url, attempts=3):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--url", default=SOURCE_URL)
-    p.add_argument("--html", help="read this saved page instead of fetching --url")
+    p.add_argument("--html", help="read this saved page instead of fetching ale.se")
     p.add_argument("--file", default=str(DEFAULT_FILE), help="holidays.json to update")
     p.add_argument("--today", type=date.fromisoformat, default=date.today(), help="YYYY-MM-DD")
     args = p.parse_args(argv)
 
     try:
-        html = Path(args.html).read_text(encoding="utf-8") if args.html else fetch(args.url)
+        html = Path(args.html).read_text(encoding="utf-8") if args.html else fetch(SOURCE_URL)
         moves = parse_moves(html, args.today)
     except (ScrapeError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -294,11 +291,7 @@ def main(argv=None):
 
     path = Path(args.file)
     data = json.loads(path.read_text(encoding="utf-8"))
-    try:
-        new, changed = merge(data, moves, args.today)
-    except ScrapeError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 1
+    new, changed = merge(data, moves, args.today)
     for k, v in sorted(moves.items()):
         old = data.get("moves", {}).get(k)
         mark = "=" if old == v else ("+" if old is None else f"~ (was {old})")

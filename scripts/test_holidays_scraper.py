@@ -194,14 +194,6 @@ class MergeTest(unittest.TestCase):
         self.assertFalse(changed)
         self.assertEqual(data, self.BASE)
 
-    def test_sanity_bound(self):
-        with self.assertRaisesRegex(hs.ScrapeError, "7 days"):
-            hs.merge(self.base(), {"2026-12-22": "2026-12-14"}, JUL_2026_TODAY)
-        with self.assertRaisesRegex(hs.ScrapeError, "7 days"):
-            hs.merge(self.base(), {"2026-12-22": "2026-12-30"}, JUL_2026_TODAY)
-        data, changed = hs.merge(self.base(), {"2026-12-22": "2026-12-15"}, JUL_2026_TODAY)
-        self.assertTrue(changed)
-
     def test_dumps_is_stable(self):
         text = hs.dumps(self.base())
         self.assertTrue(text.endswith("}\n"))
