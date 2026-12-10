@@ -137,6 +137,8 @@ api -X PUT "repos/$REPO/actions/permissions/fork-pr-contributor-approval" \
 say "Security features"
 echo "Dependabot alerts"
 api -X PUT "repos/$REPO/vulnerability-alerts" >/dev/null || warn "enable Dependabot alerts failed"
+echo "Auto-merge (Dependabot PRs merge once required checks pass)"
+api -X PATCH "repos/$REPO" -F allow_auto_merge=true >/dev/null || warn "enable auto-merge failed"
 echo "Dependabot security updates"
 api -X PUT "repos/$REPO/automated-security-fixes" >/dev/null || warn "enable Dependabot security updates failed"
 echo "Private vulnerability reporting (SECURITY.md points here)"
