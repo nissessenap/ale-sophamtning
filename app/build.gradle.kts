@@ -4,12 +4,6 @@ plugins {
 }
 
 val appVersion = "0.1.1" // x-release-please-version
-// Derived so a release can't forget to bump it: 1.2.3 -> 10203.
-val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
-    require(minor < 100 && patch < 100) { "minor and patch must be < 100: $appVersion" }
-    major * 10000 + minor * 100 + patch
-}
-
 android {
     namespace = "io.github.nissessenap.alesopor"
     compileSdk = 36
@@ -17,7 +11,7 @@ android {
         applicationId = "io.github.nissessenap.alesopor"
         minSdk = 26
         targetSdk = 36
-        versionCode = appVersionCode
+        versionCode = 101 // literal for F-Droid; release-please.yml keeps it in step with appVersion
         versionName = appVersion
     }
     buildTypes {
@@ -33,6 +27,12 @@ android {
     // F-Droid rejects the Google-encrypted dependency blob AGP embeds in the signing block.
     dependenciesInfo { includeInApk = false; includeInBundle = false }
     bundle { language { enableSplit = false } } // in-app language picker needs all locales in the APK
+}
+
+appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor < 100 && patch < 100) { "minor and patch must be < 100: $appVersion" }
+    val expected = major * 10000 + minor * 100 + patch
+    require(android.defaultConfig.versionCode == expected) { "versionCode must be $expected for $appVersion" }
 }
 
 dependencies {
