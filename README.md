@@ -2,6 +2,11 @@
 
 Android app that reminds you the evening before Ale kommun picks up your bins.
 
+> **Not maintained.** I'm not developing this app any further. Use
+> [Hämtar Sopor](https://play.google.com/store/apps/details?id=se.flowerberry.hamtarsopor)
+> ([App Store](https://apps.apple.com/se/app/id6763775125)) instead: it covers Ale kommun and is on Google Play.
+> The repo stays up for reference.
+
 > **Inofficiell app – ej kopplad till Ale kommun.** Unofficial app, not affiliated with Ale kommun.
 > Holiday changes are entered by hand and may be missing or wrong. We take no responsibility for missed pickups – check ale.se to be 100% sure.
 
