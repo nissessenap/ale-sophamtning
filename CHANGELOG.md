@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/nissessenap/ale-sophamtning/compare/v1.0.1...v1.0.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **holidays:** keep cookies, clearer fetch error, run in the evening ([#28](https://github.com/nissessenap/ale-sophamtning/issues/28)) ([fafe5ef](https://github.com/nissessenap/ale-sophamtning/commit/fafe5ef5a7d281550456b3f29a5de01e584e7482))
+
 ## [1.0.1](https://github.com/nissessenap/ale-sophamtning/compare/v1.0.0...v1.0.1) (2026-12-10)
 
 
