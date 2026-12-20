@@ -53,7 +53,7 @@ bundled copy is used.)
 
 ### Automatisk helguppdatering
 
-A nightly GitHub Action ([holidays.yml](.github/workflows/holidays.yml)) runs
+A daily (evening) GitHub Action ([holidays.yml](.github/workflows/holidays.yml)) runs
 [scripts/holidays_scraper.py](scripts/holidays_scraper.py) against ale.se. When Ale has published
 new or changed holiday tables, it opens (or updates) a PR from `bot/holidays-update` that adds them to
 `holidays.json`. It never deletes old entries, and it fails (GitHub emails you) if the tables are there
