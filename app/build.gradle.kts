@@ -12,7 +12,7 @@ android {
         applicationId = "io.github.nissessenap.ale_sophamtning"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10001 // literal for F-Droid; release-please.yml keeps it in step with appVersion
+        versionCode = 10002 // literal for F-Droid; release-please.yml keeps it in step with appVersion
         versionName = appVersion
     }
     buildTypes {
