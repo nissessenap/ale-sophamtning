@@ -2,7 +2,7 @@ name: Holiday update
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 19 * * *" # UTC; 20:17 CET, 21:17 CEST
   workflow_dispatch:
 
 permissions: {}

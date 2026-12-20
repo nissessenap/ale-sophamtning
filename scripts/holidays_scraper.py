@@ -15,9 +15,11 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import date, timedelta
 from html.parser import HTMLParser
+from http.cookiejar import CookieJar
 from pathlib import Path
 
 SOURCE_URL = "https://ale.se/bygga-och-bo/avfall-och-atervinning/hamtning-av-avfall.html"
@@ -262,13 +264,17 @@ def dumps(data):
 
 def fetch(url, attempts=3):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "sv"})
+    # ale.se's load balancer sets a cookie; without a jar redirects can loop (307, seen 2026-12-17).
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
     for attempt in range(1, attempts + 1):
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with opener.open(req, timeout=30) as resp:
                 return resp.read().decode(resp.headers.get_content_charset() or "utf-8")
-        except OSError:
+        except OSError as e:
             if attempt == attempts:
-                raise
+                # URLError's str() is "<urlopen error ...>"; its reason reads better. HTTPError's str() has the code.
+                why = e if isinstance(e, urllib.error.HTTPError) else getattr(e, "reason", e)
+                raise OSError(f"could not fetch {url} after {attempts} attempts: {why}. ale.se may be down or the page moved; the next scheduled run retries.") from e
             time.sleep(10 * attempt)
 
 
